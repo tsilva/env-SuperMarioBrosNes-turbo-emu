@@ -35,15 +35,12 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Set up Python
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      - uses: tsilva/.github/.github/actions/setup-python-uv@aa93a1f3e7d45cc53bdbe13d0c818c5f379c0306
         with:
-          python-version: ${{ matrix.python-version }}
-
-      - name: Set up uv
-        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
-        with:
-          version: "0.11.13"
+          python-version: "${{ matrix.python-version }}"
+          working-directory: "${{ github.workspace }}"
+          enable-cache: "auto"
+          uv-version: "0.11.13"
 
       - name: Restore Cargo cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -90,15 +87,12 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Set up Python
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      - uses: tsilva/.github/.github/actions/setup-python-uv@aa93a1f3e7d45cc53bdbe13d0c818c5f379c0306
         with:
           python-version: "3.9"
-
-      - name: Set up uv
-        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
-        with:
-          version: "0.11.13"
+          working-directory: "${{ github.workspace }}"
+          enable-cache: "auto"
+          uv-version: "0.11.13"
 
       - name: Restore Cargo cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -147,15 +141,12 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Set up Python
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      - uses: tsilva/.github/.github/actions/setup-python-uv@aa93a1f3e7d45cc53bdbe13d0c818c5f379c0306
         with:
           python-version: "3.14"
-
-      - name: Set up uv
-        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
-        with:
-          version: "0.11.13"
+          working-directory: "${{ github.workspace }}"
+          enable-cache: "auto"
+          uv-version: "0.11.13"
 
       - name: Install packaging environment
         run: uv sync --frozen --no-default-groups --group release
