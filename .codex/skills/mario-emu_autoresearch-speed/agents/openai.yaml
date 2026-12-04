@@ -1,0 +1,4 @@
+interface:
+  display_name: "env-SuperMarioBrosNes-turbo-emu: Autoresearch Speed"
+  short_description: "Research and verify emulator throughput gains"
+  default_prompt: "Use $mario-emu_autoresearch-speed to run a TurboBench-gated stepping throughput campaign."

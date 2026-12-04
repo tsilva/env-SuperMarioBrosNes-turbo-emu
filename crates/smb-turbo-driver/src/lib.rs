@@ -7,7 +7,10 @@ use nes_turbo_nrom_core::{FLAG_D, FLAG_I, FLAG_V, PPU_PRERENDER_DOT, PPU_VBLANK_
 
 pub const EXPECTED_SMB_ROM_SHA256: &str =
     "f61548fdf1670cffefcc4f0b7bdcdd9eaba0c226e3b74f8666071496988248de";
-const PPU_SPRITE0_DOT: usize = (22 + 30) * 341 + 1;
+const SMB_SPRITE0_HIT_X: usize = 90;
+// SMB polls with a four-cycle BIT $2002. The interpreter reads the register
+// at instruction entry, so schedule the hit at the equivalent read boundary.
+const PPU_SPRITE0_DOT: usize = (22 + 30) * 341 + SMB_SPRITE0_HIT_X + 1 - 4 * 3;
 
 pub type SmbOptions = ();
 
@@ -301,6 +304,7 @@ pub struct SmbPpuTiming;
 
 impl PpuTiming for SmbPpuTiming {
     const SPRITE0_HIT_DOT: Option<usize> = Some(PPU_SPRITE0_DOT);
+    const FCEUMM_NTSC_TIMING: bool = true;
 }
 
 #[derive(Clone)]

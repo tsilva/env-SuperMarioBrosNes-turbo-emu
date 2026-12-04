@@ -189,8 +189,10 @@ finally:
 Live handles are reusable, same-instance, session-local, and intentionally not
 pickleable. Portable bytes bind decoded handles to a compatible destination.
 The immutable `snapshot_codec_metadata` declaration identifies
-`env-supermariobrosnes-turbo-emu.portable-v2`. One masked reset can mix snapshot starts
-with ordinary `state_indices`; `infos["start_source"]` distinguishes
+`env-supermariobrosnes-turbo-emu.portable-v2`. Current builds can read earlier v2
+payloads that omit the PPU frame phase and HUD scroll latches. Use the same
+emulator build at both ends when exact continuation matters. One masked reset
+can mix snapshot starts with ordinary `state_indices`. The `infos["start_source"]` field distinguishes
 snapshot starts (`1`) from environment-state starts (`0`).
 
 ## Research infos

@@ -50,6 +50,9 @@ PPU. `Miss` is side-effect-free. An applied handler returns one of:
 - `FlushNow` when the central loop must deliver accumulated cycles now.
 
 The profiled and unprofiled loops remain separate and structurally parallel.
+The SMB driver uses FCEUmm-compatible NTSC frame boundaries. The PPU records
+the render origin at the start of the visible frame and the timing of late
+horizontal scroll writes so the HUD can be rendered from the correct latches.
 
 ## SMB fast paths
 

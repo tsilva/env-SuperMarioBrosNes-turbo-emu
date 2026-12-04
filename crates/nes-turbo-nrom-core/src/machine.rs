@@ -23,6 +23,8 @@ pub const PPU_DOTS_PER_SCANLINE: usize = 341;
 pub const PPU_SCANLINES_PER_FRAME: usize = 262;
 pub const PPU_DOTS_PER_FRAME: usize = PPU_DOTS_PER_SCANLINE * PPU_SCANLINES_PER_FRAME;
 pub const PPU_VBLANK_DOT: usize = PPU_DOTS_PER_SCANLINE;
+// FCEUmm asserts NMI twelve PPU dots after setting the vblank flag.
+const PPU_NMI_DOT: usize = PPU_VBLANK_DOT + 12;
 pub const PPU_PRERENDER_DOT: usize = 21 * PPU_DOTS_PER_SCANLINE;
 pub const PPU_VISIBLE_START_SCANLINE: usize = 22;
 pub const DEFAULT_GRAY_CROP_TOP: usize = 32;
@@ -31,11 +33,15 @@ pub const DEFAULT_GRAY_RESIZE_WIDTH: usize = 84;
 pub const DEFAULT_GRAY_RESIZE_HEIGHT: usize = 84;
 pub const DEFAULT_GRAY_RESIZE_PIXELS: usize =
     DEFAULT_GRAY_RESIZE_WIDTH * DEFAULT_GRAY_RESIZE_HEIGHT;
+const SMB_PLAYFIELD_START_ROW: usize = 32;
+const PPU_HORIZONTAL_RELOAD_DOT: usize = 262;
+const NO_LATE_HUD_SCROLL: u16 = u16::MAX;
 const PORTABLE_CORE_STATE_MAGIC: &[u8; 8] = b"NROMST2\0";
 const PORTABLE_MACHINE_STATE_MAGIC: &[u8; 8] = b"NROMGM2\0";
 
 pub trait PpuTiming: Clone + Send + Sync + 'static {
     const SPRITE0_HIT_DOT: Option<usize>;
+    const FCEUMM_NTSC_TIMING: bool = false;
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -222,14 +228,18 @@ pub struct Ppu {
     scroll_y_px: u16,
     scroll_x_low: u8,
     scroll_override_x_px: Option<u16>,
-    horizontal_scroll_write_pending: bool,
-    current_status_bar_split_x: u16,
-    last_status_bar_split_x: u16,
     frame_dot: usize,
     next_event_dot: usize,
     frame: u64,
     nmi_pending: bool,
     sprite0_hit_dot: Option<usize>,
+    fceumm_ntsc_timing: bool,
+    short_frame: bool,
+    frame_origin: (u16, u8),
+    completed_frame_origin: (u16, u8),
+    horizontal_write_pending: bool,
+    late_hud_scroll_x: u16,
+    completed_late_hud_scroll_x: u16,
 }
 
 impl Ppu {
@@ -271,14 +281,18 @@ impl Ppu {
             scroll_y_px: 0,
             scroll_x_low: 0,
             scroll_override_x_px: None,
-            horizontal_scroll_write_pending: false,
-            current_status_bar_split_x: 0,
-            last_status_bar_split_x: 0,
             frame_dot: 0,
             next_event_dot: next_ppu_event_dot(0, sprite0_hit_dot),
             frame: 0,
             nmi_pending: false,
             sprite0_hit_dot,
+            fceumm_ntsc_timing: false,
+            short_frame: false,
+            frame_origin: (0, 0),
+            completed_frame_origin: (0, 0),
+            horizontal_write_pending: false,
+            late_hud_scroll_x: NO_LATE_HUD_SCROLL,
+            completed_late_hud_scroll_x: NO_LATE_HUD_SCROLL,
         }
     }
 
@@ -302,13 +316,16 @@ impl Ppu {
         self.scroll_y_px = 0;
         self.scroll_x_low = 0;
         self.scroll_override_x_px = None;
-        self.horizontal_scroll_write_pending = false;
-        self.current_status_bar_split_x = 0;
-        self.last_status_bar_split_x = 0;
         self.frame_dot = 0;
         self.next_event_dot = next_ppu_event_dot(0, self.sprite0_hit_dot);
         self.frame = 0;
         self.nmi_pending = false;
+        self.short_frame = false;
+        self.frame_origin = (0, 0);
+        self.completed_frame_origin = (0, 0);
+        self.horizontal_write_pending = false;
+        self.late_hud_scroll_x = NO_LATE_HUD_SCROLL;
+        self.completed_late_hud_scroll_x = NO_LATE_HUD_SCROLL;
     }
 
     pub(crate) fn oam(&self) -> &[u8; 256] {
@@ -344,9 +361,11 @@ impl Ppu {
         self.render_addr = self.addr;
         self.first_write = true;
         self.fine_x = xoff.and_then(|value| value.first().copied()).unwrap_or(0);
-        self.horizontal_scroll_write_pending = false;
-        self.current_status_bar_split_x = 0;
-        self.last_status_bar_split_x = 0;
+        self.frame_origin = (0, 0);
+        self.completed_frame_origin = (0, 0);
+        self.horizontal_write_pending = false;
+        self.late_hud_scroll_x = NO_LATE_HUD_SCROLL;
+        self.completed_late_hud_scroll_x = NO_LATE_HUD_SCROLL;
         self.frame_dot = 0;
         self.next_event_dot = next_ppu_event_dot(0, self.sprite0_hit_dot);
         self.nmi_pending = false;
@@ -367,26 +386,45 @@ impl Ppu {
 
             if Some(dot) == self.sprite0_hit_dot {
                 self.status |= 0x40;
-                self.next_event_dot = PPU_DOTS_PER_FRAME;
+                self.next_event_dot = self.frame_end_dot();
             } else {
                 match dot {
                     PPU_VBLANK_DOT => {
                         self.status |= 0x80;
-                        self.next_event_dot = PPU_PRERENDER_DOT;
-                        if self.ctrl & 0x80 != 0 {
-                            self.nmi_pending = true;
+                        if self.fceumm_ntsc_timing {
+                            self.next_event_dot = PPU_NMI_DOT;
+                            self.oam_addr = 0;
+                        } else {
+                            self.next_event_dot = PPU_PRERENDER_DOT;
+                            self.nmi_pending = self.ctrl & 0x80 != 0;
                         }
+                    }
+                    PPU_NMI_DOT => {
+                        self.next_event_dot = PPU_PRERENDER_DOT;
+                        self.nmi_pending = self.ctrl & 0x80 != 0;
                     }
                     PPU_PRERENDER_DOT => {
                         self.status &= !0xc0;
-                        self.next_event_dot = self.sprite0_hit_dot.unwrap_or(PPU_DOTS_PER_FRAME);
+                        self.next_event_dot = if self.fceumm_ntsc_timing {
+                            self.visible_start_dot()
+                        } else {
+                            self.sprite0_hit_dot.unwrap_or(PPU_DOTS_PER_FRAME)
+                        };
                     }
-                    PPU_DOTS_PER_FRAME => {
+                    _ if self.fceumm_ntsc_timing && dot == self.visible_start_dot() => {
+                        // A vblank routine can run long and miss the next NMI. The HUD
+                        // then starts with the scroll registers left by the preceding frame.
+                        self.frame_origin = (self.temp_addr, self.fine_x);
+                        self.next_event_dot = self.sprite0_hit_dot.unwrap_or(self.frame_end_dot());
+                    }
+                    _ if dot == self.frame_end_dot() => {
                         self.frame_dot = 0;
                         self.next_event_dot = PPU_VBLANK_DOT;
                         self.frame = self.frame.wrapping_add(1);
-                        self.last_status_bar_split_x = self.current_status_bar_split_x;
-                        self.current_status_bar_split_x = 0;
+                        self.short_frame = self.fceumm_ntsc_timing && !self.short_frame;
+                        self.completed_frame_origin = self.frame_origin;
+                        self.completed_late_hud_scroll_x =
+                            std::mem::replace(&mut self.late_hud_scroll_x, NO_LATE_HUD_SCROLL);
                         completed_frame = true;
                     }
                     _ => {}
@@ -394,6 +432,16 @@ impl Ppu {
             }
         }
         completed_frame
+    }
+
+    #[inline]
+    fn frame_end_dot(&self) -> usize {
+        PPU_DOTS_PER_FRAME - usize::from(self.short_frame)
+    }
+
+    #[inline]
+    fn visible_start_dot(&self) -> usize {
+        PPU_VISIBLE_START_SCANLINE * PPU_DOTS_PER_SCANLINE - usize::from(self.short_frame)
     }
 
     #[inline]
@@ -463,11 +511,10 @@ impl Ppu {
             }
             5 => {
                 if self.first_write {
-                    let previous_scroll_x_low = self.scroll_x_low;
+                    self.horizontal_write_pending = self.fceumm_ntsc_timing;
                     self.fine_x = value & 0x07;
                     self.scroll_x_low = value;
                     self.update_scroll_x_px();
-                    self.horizontal_scroll_write_pending = value != previous_scroll_x_low;
                     self.temp_addr = (self.temp_addr & 0xffe0) | ((value as u16) >> 3);
                 } else {
                     self.scroll_y_px = value as u16;
@@ -712,21 +759,27 @@ impl Ppu {
         } else {
             0x0000
         };
-        let scroll_x = self.render_scroll_x_px() as usize;
-        let scroll_y = self.scroll_y_px as usize;
-
         for out_y in 0..height {
             let y = crop_top + out_y;
-            let world_y = if y < 32 { y } else { y + scroll_y };
+            let (scroll_x, scroll_y) = self.bg_scroll_at_row(y);
+            let world_y = y + scroll_y;
             let table_y = (world_y / 240) & 1;
             let local_y = world_y % 240;
             let tile_y = local_y / 8;
             let fine_y = local_y & 7;
             let row_start = out_y * NES_WIDTH;
+            if y == SMB_PLAYFIELD_START_ROW && self.has_late_hud_scroll() {
+                for (column, pixel) in dst[row_start..row_start + NES_WIDTH].iter_mut().enumerate()
+                {
+                    *pixel = NES_GRAY_PALETTE[self.bg_color_index(column, y) as usize & 0x3f];
+                }
+                continue;
+            }
+
             let mut x = 0usize;
 
             while x < NES_WIDTH {
-                let world_x = if y < 32 { x } else { x + scroll_x };
+                let world_x = x + scroll_x;
                 let table_x = (world_x / 256) & 1;
                 let table = table_y * 2 + table_x;
                 let local_x = world_x & 0xff;
@@ -775,26 +828,27 @@ impl Ppu {
         } else {
             0x0000
         };
-        let scroll_x = self.render_scroll_x_px() as usize;
-        let scroll_y = self.scroll_y_px as usize;
-
         for out_y in 0..height {
             let y = crop_top + out_y;
-            let world_y = if y < 32 { y } else { y + scroll_y };
+            let (scroll_x, scroll_y) = self.bg_scroll_at_row(y);
+            let world_y = y + scroll_y;
             let table_y = (world_y / 240) & 1;
             let local_y = world_y % 240;
             let tile_y = local_y / 8;
             let fine_y = local_y & 7;
             let row_start = out_y * width;
+            if y == SMB_PLAYFIELD_START_ROW && self.has_late_hud_scroll() {
+                for (column, pixel) in dst[row_start..row_start + width].iter_mut().enumerate() {
+                    *pixel = NES_GRAY_PALETTE
+                        [self.bg_color_index(crop_left + column, y) as usize & 0x3f];
+                }
+                continue;
+            }
+
             let mut out_x = 0usize;
 
             while out_x < width {
-                let screen_x = crop_left + out_x;
-                let world_x = if y < 32 {
-                    screen_x
-                } else {
-                    screen_x + scroll_x
-                };
+                let world_x = crop_left + out_x + scroll_x;
                 let table_x = (world_x / 256) & 1;
                 let table = table_y * 2 + table_x;
                 let local_x = world_x & 0xff;
@@ -985,36 +1039,13 @@ impl Ppu {
         width: usize,
         height: usize,
     ) {
-        self.write_rgb_frame_region_with_split(dst, crop_top, crop_left, width, height, true);
-    }
-
-    pub(crate) fn write_rgb_frame_region_completed_state(
-        &self,
-        dst: &mut [u8],
-        crop_top: usize,
-        crop_left: usize,
-        width: usize,
-        height: usize,
-    ) {
-        self.write_rgb_frame_region_with_split(dst, crop_top, crop_left, width, height, false);
-    }
-
-    fn write_rgb_frame_region_with_split(
-        &self,
-        dst: &mut [u8],
-        crop_top: usize,
-        crop_left: usize,
-        width: usize,
-        height: usize,
-        apply_completed_split: bool,
-    ) {
         debug_assert_eq!(dst.len(), width * height * RGB_CHANNELS);
         let plane = width * height;
         for out_y in 0..height {
             let y = crop_top + out_y;
             for out_x in 0..width {
                 let x = crop_left + out_x;
-                let color = nes_rgb(self.bg_color_index_with_split(x, y, apply_completed_split));
+                let color = nes_rgb(self.bg_color_index(x, y));
                 let idx = out_y * width + out_x;
                 dst[idx] = color[0];
                 dst[plane + idx] = color[1];
@@ -1026,16 +1057,11 @@ impl Ppu {
 
     #[inline]
     pub(crate) fn bg_color_index(&self, x: usize, y: usize) -> u8 {
-        self.bg_color_index_with_split(x, y, true)
-    }
-
-    #[inline]
-    fn bg_color_index_with_split(&self, x: usize, y: usize, apply_completed_split: bool) -> u8 {
         if self.mask & 0x08 == 0 {
             return self.palette[0];
         }
 
-        let (world_x, world_y) = self.bg_world_pos(x, y, apply_completed_split);
+        let (world_x, world_y) = self.bg_world_pos(x, y);
         let table_x = (world_x / 256) & 1;
         let table_y = (world_y / 240) & 1;
         let table = table_y * 2 + table_x;
@@ -1076,7 +1102,7 @@ impl Ppu {
             return false;
         }
 
-        let (world_x, world_y) = self.bg_world_pos(x, y, true);
+        let (world_x, world_y) = self.bg_world_pos(x, y);
         let table_x = (world_x / 256) & 1;
         let table_y = (world_y / 240) & 1;
         let table = table_y * 2 + table_x;
@@ -1534,21 +1560,21 @@ impl Ppu {
     }
 
     #[inline]
-    pub(crate) fn record_pending_horizontal_scroll_write(&mut self, pending_ppu_cycles: usize) {
-        if !std::mem::take(&mut self.horizontal_scroll_write_pending) {
+    fn record_horizontal_write(&mut self, pending_ppu_cycles: usize) {
+        if !std::mem::take(&mut self.horizontal_write_pending) {
             return;
         }
-        let dot = self.frame_dot.saturating_add(pending_ppu_cycles);
-        let scanline = dot / PPU_DOTS_PER_SCANLINE;
-        if scanline != PPU_VISIBLE_START_SCANLINE + 31 {
-            return;
+
+        let playfield_start =
+            self.visible_start_dot() + SMB_PLAYFIELD_START_ROW * PPU_DOTS_PER_SCANLINE;
+        let last_hud_reload = playfield_start - PPU_DOTS_PER_SCANLINE + PPU_HORIZONTAL_RELOAD_DOT;
+        let write_dot = self.frame_dot + pending_ppu_cycles;
+        if (last_hud_reload..playfield_start + PPU_DOTS_PER_SCANLINE).contains(&write_dot) {
+            // Coarse X is already latched for the first playfield row. FCEUmm
+            // draws the prior fine X through the last completed eight-pixel group.
+            let pixel = write_dot.saturating_sub(playfield_start).min(NES_WIDTH);
+            self.late_hud_scroll_x = (pixel & !7) as u16;
         }
-        // Visible pixels occupy PPU dots 1..=256. A horizontal-scroll write
-        // during SMB's sprite-zero split affects the remainder of that row;
-        // retain the already-rendered prefix for the completed public frame.
-        self.current_status_bar_split_x = (dot % PPU_DOTS_PER_SCANLINE)
-            .saturating_sub(1)
-            .min(NES_WIDTH) as u16;
     }
 
     #[inline]
@@ -1600,26 +1626,44 @@ impl Ppu {
     }
 
     #[inline]
-    pub(crate) fn bg_world_pos(
-        &self,
-        x: usize,
-        y: usize,
-        apply_completed_split: bool,
-    ) -> (usize, usize) {
-        let sky_status_split = self.palette[0] & 0x3f == 0x22 && self.render_scroll_x_px() == 299;
-        if y < 32
-            || (apply_completed_split
-                && sky_status_split
-                && y == 32
-                && x < self.last_status_bar_split_x as usize)
-        {
-            (x, y)
-        } else {
-            (
-                x + self.render_scroll_x_px() as usize,
-                y + self.scroll_y_px as usize,
-            )
+    fn bg_scroll_at_row(&self, y: usize) -> (usize, usize) {
+        if y >= SMB_PLAYFIELD_START_ROW {
+            return (
+                self.render_scroll_x_px() as usize,
+                self.scroll_y_px as usize,
+            );
         }
+        self.completed_hud_origin()
+    }
+
+    #[inline]
+    fn completed_hud_origin(&self) -> (usize, usize) {
+        let (origin, fine_x) = self.completed_frame_origin;
+        let origin = usize::from(origin);
+        let x = (origin & 0x001f) * 8 + ((origin & 0x0400) >> 2) + usize::from(fine_x);
+        let y = ((origin & 0x03e0) >> 2)
+            + ((origin & 0x7000) >> 12)
+            + if origin & 0x0800 != 0 { NES_HEIGHT } else { 0 };
+        (x, y)
+    }
+
+    #[inline]
+    pub(crate) fn bg_world_pos(&self, x: usize, y: usize) -> (usize, usize) {
+        if y == SMB_PLAYFIELD_START_ROW && self.has_late_hud_scroll() {
+            let (mut scroll_x, scroll_y) = self.completed_hud_origin();
+            if x >= usize::from(self.completed_late_hud_scroll_x) {
+                scroll_x = (scroll_x & !7) + usize::from(self.fine_x);
+            }
+            return (x + scroll_x, y + scroll_y);
+        }
+
+        let (scroll_x, scroll_y) = self.bg_scroll_at_row(y);
+        (x + scroll_x, y + scroll_y)
+    }
+
+    #[inline]
+    fn has_late_hud_scroll(&self) -> bool {
+        self.completed_late_hud_scroll_x != NO_LATE_HUD_SCROLL
     }
 }
 
@@ -1853,9 +1897,11 @@ impl<T: PpuTiming> NromCore<T> {
 
     pub fn new(cart: Cartridge) -> Self {
         let prg_addr_mask = cart.prg_rom.len() - 1;
+        let mut ppu = Ppu::new(cart.chr_rom, cart.vertical_mirroring, T::SPRITE0_HIT_DOT);
+        ppu.fceumm_ntsc_timing = T::FCEUMM_NTSC_TIMING;
         Self {
             cpu: Cpu::new(),
-            ppu: Ppu::new(cart.chr_rom, cart.vertical_mirroring, T::SPRITE0_HIT_DOT),
+            ppu,
             ram: [0; 2048],
             prg_rom: cart.prg_rom,
             prg_addr_mask,
@@ -1907,6 +1953,14 @@ impl<T: PpuTiming> NromCore<T> {
             optional_field(state, b"TADD", 2),
             optional_field(state, b"XOFF", 1),
         );
+        if T::FCEUMM_NTSC_TIMING {
+            self.ppu.short_frame = optional_field(state, b"KOOK", 1) == Some(&[1]);
+            self.ppu.first_write = optional_field(state, b"VTGL", 1) != Some(&[1]);
+            if let Some(count) = optional_field(state, b"ICou", 4) {
+                let remaining = i32::from_le_bytes(count.try_into().unwrap());
+                self.ppu.frame_dot = (remaining.saturating_neg() / 16).clamp(0, 340) as usize;
+            }
+        }
         self.ram.copy_from_slice(ram);
         self.controller_state = 0;
         self.controller_shift = 0;
@@ -1965,9 +2019,16 @@ impl<T: PpuTiming> NromCore<T> {
         output.extend_from_slice(&(self.ppu.next_event_dot as u32).to_le_bytes());
         output.extend_from_slice(&self.ppu.frame.to_le_bytes());
         output.push(u8::from(self.ppu.nmi_pending));
-        output.push(u8::from(self.ppu.horizontal_scroll_write_pending));
-        output.extend_from_slice(&self.ppu.current_status_bar_split_x.to_le_bytes());
-        output.extend_from_slice(&self.ppu.last_status_bar_split_x.to_le_bytes());
+        // Preserve the v2 prefix. Earlier producers stored a HUD split estimate here.
+        output.extend_from_slice(&[0; 5]);
+        output.push(self.ppu.short_frame as u8);
+        output.extend_from_slice(&self.ppu.frame_origin.0.to_le_bytes());
+        output.push(self.ppu.frame_origin.1);
+        output.extend_from_slice(&self.ppu.completed_frame_origin.0.to_le_bytes());
+        output.push(self.ppu.completed_frame_origin.1);
+        output.push(u8::from(self.ppu.horizontal_write_pending));
+        output.extend_from_slice(&self.ppu.late_hud_scroll_x.to_le_bytes());
+        output.extend_from_slice(&self.ppu.completed_late_hud_scroll_x.to_le_bytes());
         output
     }
 
@@ -2039,10 +2100,35 @@ impl<T: PpuTiming> NromCore<T> {
         restored.ppu.next_event_dot = input.u32("ppu.next_event_dot")? as usize;
         restored.ppu.frame = input.u64("ppu.frame")?;
         restored.ppu.nmi_pending = input.boolean("ppu.nmi_pending")?;
-        restored.ppu.horizontal_scroll_write_pending =
-            input.boolean("ppu.horizontal_scroll_write_pending")?;
-        restored.ppu.current_status_bar_split_x = input.u16("ppu.current_status_bar_split_x")?;
-        restored.ppu.last_status_bar_split_x = input.u16("ppu.last_status_bar_split_x")?;
+        let _ = input.boolean("legacy HUD write pending")?;
+        let legacy_current = input.u16("legacy current HUD split")?;
+        let legacy_completed = input.u16("legacy completed HUD split")?;
+        if legacy_current > NES_WIDTH as u16 || legacy_completed > NES_WIDTH as u16 {
+            return Err("portable state has an invalid legacy HUD scroll boundary".to_string());
+        }
+        if input.remaining().is_empty() {
+            restored.ppu.short_frame = false;
+            restored.ppu.frame_origin = (0, 0);
+            restored.ppu.completed_frame_origin = (0, 0);
+            restored.ppu.horizontal_write_pending = false;
+            restored.ppu.late_hud_scroll_x = NO_LATE_HUD_SCROLL;
+            restored.ppu.completed_late_hud_scroll_x = NO_LATE_HUD_SCROLL;
+        } else {
+            restored.ppu.short_frame = input.boolean("ppu.short_frame")?;
+            restored.ppu.frame_origin = (
+                input.u16("ppu.frame_origin")?,
+                input.u8("ppu.frame_fine_x")?,
+            );
+            restored.ppu.completed_frame_origin = (
+                input.u16("ppu.completed_frame_origin")?,
+                input.u8("ppu.completed_frame_fine_x")?,
+            );
+            restored.ppu.horizontal_write_pending =
+                input.boolean("ppu.horizontal_write_pending")?;
+            restored.ppu.late_hud_scroll_x = input.u16("ppu.late_hud_scroll_x")?;
+            restored.ppu.completed_late_hud_scroll_x =
+                input.u16("ppu.completed_late_hud_scroll_x")?;
+        }
         input.finish()?;
 
         if restored.ppu.frame_dot >= PPU_DOTS_PER_FRAME {
@@ -2057,10 +2143,20 @@ impl<T: PpuTiming> NromCore<T> {
                 restored.ppu.next_event_dot
             ));
         }
-        if restored.ppu.current_status_bar_split_x > NES_WIDTH as u16
-            || restored.ppu.last_status_bar_split_x > NES_WIDTH as u16
+        if restored.ppu.frame_origin.0 > 0x7fff
+            || restored.ppu.frame_origin.1 > 7
+            || restored.ppu.completed_frame_origin.0 > 0x7fff
+            || restored.ppu.completed_frame_origin.1 > 7
         {
-            return Err("portable state has an invalid status-bar split pixel".to_string());
+            return Err("portable state has invalid background scroll registers".to_string());
+        }
+        for scroll in [
+            restored.ppu.late_hud_scroll_x,
+            restored.ppu.completed_late_hud_scroll_x,
+        ] {
+            if scroll != NO_LATE_HUD_SCROLL && scroll > NES_WIDTH as u16 {
+                return Err("portable state has an invalid HUD scroll boundary".to_string());
+            }
         }
         restored.ppu.refresh_gray_palette_cache();
         *restored
@@ -2099,21 +2195,6 @@ impl<T: PpuTiming> NromCore<T> {
             VISIBLE_FRAME_TOP + crop_top,
             VISIBLE_FRAME_LEFT + crop_left,
             width,
-            height,
-        );
-    }
-    #[inline]
-    pub fn write_rgb_visible_frame_cropped_completed_state(
-        &self,
-        dst: &mut [u8],
-        crop_top: usize,
-        height: usize,
-    ) {
-        self.ppu.write_rgb_frame_region_completed_state(
-            dst,
-            VISIBLE_FRAME_TOP + crop_top,
-            VISIBLE_FRAME_LEFT,
-            VISIBLE_FRAME_WIDTH,
             height,
         );
     }
@@ -3594,12 +3675,13 @@ impl<G: NromGame> NromMachine<G> {
         loop {
             if self.core.ppu.take_nmi() {
                 self.core.interrupt(0xfffa, false);
+                if G::PpuTiming::FCEUMM_NTSC_TIMING {
+                    budget.cpu_cycle_guard += 7;
+                    budget.pending_ppu_cycles += 21;
+                }
             }
             match G::dispatch_fast_path(&mut self.core, &self.fast_paths, &mut budget) {
                 FastPathOutcome::Applied(policy) => {
-                    self.core
-                        .ppu
-                        .record_pending_horizontal_scroll_write(budget.pending_ppu_cycles);
                     let flush = policy == ResumePolicy::FlushNow
                         || (policy == ResumePolicy::FlushIfEventDue
                             && (budget.pending_ppu_cycles
@@ -3621,7 +3703,7 @@ impl<G: NromGame> NromMachine<G> {
             budget.pending_ppu_cycles += cycles * 3;
             self.core
                 .ppu
-                .record_pending_horizontal_scroll_write(budget.pending_ppu_cycles);
+                .record_horizontal_write(budget.pending_ppu_cycles);
             if budget.pending_ppu_cycles >= self.core.ppu.cycles_until_next_event()
                 || budget.cpu_cycle_guard >= CPU_CYCLES_PER_FRAME_GUARD
             {
@@ -3644,12 +3726,13 @@ impl<G: NromGame> NromMachine<G> {
         loop {
             if self.core.ppu.take_nmi() {
                 self.core.interrupt(0xfffa, false);
+                if G::PpuTiming::FCEUMM_NTSC_TIMING {
+                    budget.cpu_cycle_guard += 7;
+                    budget.pending_ppu_cycles += 21;
+                }
             }
             match G::dispatch_fast_path(&mut self.core, &self.fast_paths, &mut budget) {
                 FastPathOutcome::Applied(policy) => {
-                    self.core
-                        .ppu
-                        .record_pending_horizontal_scroll_write(budget.pending_ppu_cycles);
                     let flush = policy == ResumePolicy::FlushNow
                         || (policy == ResumePolicy::FlushIfEventDue
                             && (budget.pending_ppu_cycles
@@ -3674,7 +3757,7 @@ impl<G: NromGame> NromMachine<G> {
             budget.pending_ppu_cycles += cycles * 3;
             self.core
                 .ppu
-                .record_pending_horizontal_scroll_write(budget.pending_ppu_cycles);
+                .record_horizontal_write(budget.pending_ppu_cycles);
             if budget.pending_ppu_cycles >= self.core.ppu.cycles_until_next_event()
                 || budget.cpu_cycle_guard >= CPU_CYCLES_PER_FRAME_GUARD
             {
@@ -3853,26 +3936,56 @@ mod tests {
     }
 
     #[test]
-    fn portable_state_v2_round_trip_preserves_raster_split_state() {
+    fn late_horizontal_write_preserves_coarse_scroll_on_the_first_playfield_row() {
+        let mut ppu = make_test_ppu();
+        ppu.fceumm_ntsc_timing = true;
+        ppu.ctrl = 1;
+        ppu.scroll_y_px = 0;
+        ppu.frame_origin = (0, 0);
+        ppu.frame_dot =
+            ppu.visible_start_dot() + SMB_PLAYFIELD_START_ROW * PPU_DOTS_PER_SCANLINE + 8;
+        ppu.next_event_dot = ppu.frame_end_dot();
+
+        ppu.cpu_write_register(0x2005, 43);
+        ppu.record_horizontal_write(12);
+        assert!(ppu.tick(ppu.cycles_until_next_event()));
+
+        assert_eq!(ppu.bg_world_pos(15, 32), (15, 32));
+        assert_eq!(ppu.bg_world_pos(16, 32), (19, 32));
+        assert_eq!(ppu.bg_world_pos(16, 33), (315, 33));
+    }
+
+    #[test]
+    fn portable_state_v2_preserves_background_origin_and_frame_phase() {
         let cart = Cartridge {
             prg_rom: vec![0; 0x4000],
             chr_rom: vec![0; 0x2000],
             vertical_mirroring: true,
         };
         let mut source = NromCore::<TestPpuTiming>::new(cart.clone());
-        source.ppu.horizontal_scroll_write_pending = true;
-        source.ppu.current_status_bar_split_x = 23;
-        source.ppu.last_status_bar_split_x = 19;
+        source.ppu.short_frame = true;
+        source.ppu.frame_origin = (0x2410, 4);
+        source.ppu.completed_frame_origin = (0x0410, 2);
+        source.ppu.completed_late_hud_scroll_x = 16;
 
         let encoded = source.encode_portable_state();
         assert!(encoded.starts_with(b"NROMST2\0"));
 
         let mut restored = NromCore::<TestPpuTiming>::new(cart);
         restored.decode_portable_state(&encoded).unwrap();
-        assert!(restored.ppu.horizontal_scroll_write_pending);
-        assert_eq!(restored.ppu.current_status_bar_split_x, 23);
-        assert_eq!(restored.ppu.last_status_bar_split_x, 19);
+        assert!(restored.ppu.short_frame);
+        assert_eq!(restored.ppu.frame_origin, (0x2410, 4));
+        assert_eq!(restored.ppu.completed_frame_origin, (0x0410, 2));
+        assert_eq!(restored.ppu.completed_late_hud_scroll_x, 16);
         assert_eq!(restored.encode_portable_state(), encoded);
+
+        let mut legacy = encoded[..encoded.len() - 12].to_vec();
+        let split_offset = legacy.len() - 5;
+        legacy[split_offset..].copy_from_slice(&[1, 23, 0, 19, 0]);
+        restored.decode_portable_state(&legacy).unwrap();
+        assert!(!restored.ppu.short_frame);
+        assert_eq!(restored.ppu.frame_origin, (0, 0));
+        assert_eq!(restored.ppu.completed_frame_origin, (0, 0));
     }
 
     #[test]

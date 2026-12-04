@@ -1213,18 +1213,6 @@ impl<'a> VisualFrameAccumulator<'a> {
         self.count += 1;
     }
 
-    fn recapture_latest_completed_state(&mut self, env: &NesEmulator) {
-        if self.count == 0 {
-            return;
-        }
-        let target = if (self.count - 1) & 1 == 0 {
-            &mut *self.frame_a
-        } else {
-            &mut *self.frame_b
-        };
-        env.write_rgb_visible_frame_cropped_completed_state(target, 0, VISIBLE_FRAME_HEIGHT);
-    }
-
     fn finish(&mut self) {
         if self.count == 0 {
             return;
@@ -1291,7 +1279,6 @@ fn step_one(
     xscroll_hi_out: &mut u8,
     xscroll_lo_out: &mut u8,
 ) {
-    let prior_xscroll = (env.ram()[0x071a], env.ram()[0x071c]);
     let base_scratch_len = scratch_len(config);
     let (scratch, visual_scratch) = scratch.split_at_mut(base_scratch_len);
     let mut visual_frames = VisualFrameAccumulator::new(visual_scratch, visual_rgb_active);
@@ -1343,9 +1330,6 @@ fn step_one(
         write_current_frame_to_last_stack_slot(config, resize_plan, env, scratch, obs_chunk);
     }
     if let Some(visual_frames) = &mut visual_frames {
-        if prior_xscroll == (1, 43) && env.ram()[0x071a] == 1 && env.ram()[0x071c] == 43 {
-            visual_frames.recapture_latest_completed_state(env);
-        }
         visual_frames.finish();
     }
 
@@ -1391,7 +1375,6 @@ fn step_one_profiled(
     xscroll_lo_out: &mut u8,
     profiler: &mut Profiler,
 ) {
-    let prior_xscroll = (env.ram()[0x071a], env.ram()[0x071c]);
     let base_scratch_len = scratch_len(config);
     let (scratch, visual_scratch) = scratch.split_at_mut(base_scratch_len);
     let mut visual_frames = VisualFrameAccumulator::new(visual_scratch, visual_rgb_active);
@@ -1462,9 +1445,6 @@ fn step_one_profiled(
         );
     }
     if let Some(visual_frames) = &mut visual_frames {
-        if prior_xscroll == (1, 43) && env.ram()[0x071a] == 1 && env.ram()[0x071c] == 43 {
-            visual_frames.recapture_latest_completed_state(env);
-        }
         visual_frames.finish();
     }
 

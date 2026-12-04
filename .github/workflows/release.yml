@@ -255,22 +255,15 @@ jobs:
           name: release-wheel-v${{ needs.validate.outputs.version }}-macos-arm64
           path: candidate
 
-      - name: Install pinned parity tools
-        run: |
-          uv venv --python 3.11 .parity-venv
-          uv pip install --exclude-newer "7 days" --python .parity-venv/bin/python \
-            --exclude-newer-package turbobench-cli=2026-09-02T14:27:04.219491Z \
-            "stable-retro==1.0.1" "turbobench-cli==2.0.6"
-
       - name: Install canonical game payload
         env:
           SMB_ROM_GZIP_BASE64: ${{ secrets.SMB_ROM_GZIP_BASE64 }}
         shell: bash
         run: |
           set -euo pipefail
-          asset_root="$(.parity-venv/bin/python -c \
-            'from pathlib import Path; import stable_retro; print(Path(stable_retro.__file__).parent / "data" / "stable")')"
+          asset_root="$RUNNER_TEMP/turbobench-assets"
           game_dir="$asset_root/SuperMarioBros-Nes-v0"
+          mkdir -p "$game_dir"
           shopt -s nullglob
           wheels=(candidate/*.whl)
           if (( ${#wheels[@]} != 1 )); then
@@ -288,7 +281,7 @@ jobs:
           for state in Level1-1 Level1-2 Level1-3 Level1-4; do
             cp "$state_root/$state.state" "$game_dir/$state.state"
           done
-          .parity-venv/bin/python - "$game_dir/rom.nes" <<'PY'
+          python - "$game_dir/rom.nes" <<'PY'
           import base64
           import gzip
           import hashlib
@@ -335,14 +328,8 @@ jobs:
             printf 'expected one canonical wheel, found %s\n' "${#wheels[@]}" >&2
             exit 1
           fi
-          wheel="$(cd "$(dirname "${wheels[0]}")" && pwd)/$(basename "${wheels[0]}")"
-          .parity-venv/bin/turbobench parity supermario/world1-v1 \
-            --candidate "env-supermariobrosnes-turbo-emu@artifact:$wheel" \
-            --python 3.11 \
-            --output parity-receipt
-          .parity-venv/bin/turbobench verify-parity parity-receipt \
-            --require-canonical \
-            --require-provider env-supermariobrosnes-turbo-emu
+          make parity-release PARITY_WHEEL="${wheels[0]}" \
+            PARITY_OUTPUT=parity-receipt PARITY_PYTHON=3.11
 
       - name: Upload parity receipt
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
