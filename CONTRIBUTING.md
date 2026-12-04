@@ -39,6 +39,10 @@ This quick checkout check is diagnostic and supports dirty worktrees. Set
 `TURBOBENCH` when the CLI is not available from the default sibling checkout,
 and set `PARITY_OUTPUT` to retain the receipt at a specific external path.
 
+For complete stage routes, use the [level-clear replay corpus](tests/fixtures/level-clear-replays/README.md).
+The same-provider regression check replays 32 GradLab-format controller programs
+against frozen transition fingerprints with pooling on and off.
+
 Release evidence must use the exact final wheel and the full canonical
 workload:
 

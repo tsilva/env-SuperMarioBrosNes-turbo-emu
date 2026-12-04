@@ -1,0 +1,568 @@
+{
+  "schema": "mario-level-clear-replays-v1",
+  "game": "SuperMarioBros-Nes-v0",
+  "rom_sha256": "f61548fdf1670cffefcc4f0b7bdcdd9eaba0c226e3b74f8666071496988248de",
+  "baseline": {
+    "distribution": "env-supermariobrosnes-turbo-emu",
+    "version": "0.7.4",
+    "release_tag": "v0.7.4",
+    "commit": "866ea53db7032a303886f3be83e861a6fc2ee8fa",
+    "wheel": "env_supermariobrosnes_turbo_emu-0.7.4-cp39-abi3-macosx_14_0_arm64.whl",
+    "wheel_sha256": "bd0702f789b5ff1af5484b6e4a7bb918165e77a4ddc9c4ea2080e00b582504ac"
+  },
+  "ram_reference": {
+    "distribution": "stable-retro",
+    "version": "1.0.1",
+    "wheel_sha256": "1310a4c0f9a5d6c0dc99c4412318ffd34529083abad262bad20146d1bff2366a"
+  },
+  "environment": {
+    "num_envs": 1,
+    "num_threads": 1,
+    "frame_skip": 4,
+    "frame_stack": 4,
+    "obs_crop": [
+      32,
+      0,
+      0,
+      0
+    ],
+    "obs_crop_mode": "mask",
+    "obs_crop_fill": 0,
+    "obs_grayscale": true,
+    "obs_resize": [
+      84,
+      84
+    ],
+    "obs_resize_algorithm": "area",
+    "obs_layout": "chw",
+    "obs_copy": "safe_view",
+    "noop_reset_max": 0,
+    "sticky_action_prob": 0.0,
+    "reward_clip": false,
+    "use_fire_reset": false
+  },
+  "buttons": {
+    "noop": [],
+    "right": [
+      "RIGHT"
+    ],
+    "right_b": [
+      "RIGHT",
+      "B"
+    ],
+    "right_a": [
+      "RIGHT",
+      "A"
+    ],
+    "right_a_b": [
+      "RIGHT",
+      "A",
+      "B"
+    ],
+    "a": [
+      "A"
+    ],
+    "left": [
+      "LEFT"
+    ],
+    "down": [
+      "DOWN"
+    ]
+  },
+  "signal_keys": [
+    "x_pos",
+    "coins",
+    "levelHi",
+    "levelLo",
+    "lives",
+    "score",
+    "scrolling",
+    "time",
+    "xscrollHi",
+    "xscrollLo",
+    "game_mode"
+  ],
+  "levels": {
+    "Level1-1": {
+      "steps": 550,
+      "state_sha256": "905a2e5d8a1bcc8b5955d132a77a8244025d205c2c6a9b07404758d3b84174b5",
+      "program_sha256": "1564ed7fb8e55af909bf7fae01289905f4803b0708ea43f1136112d12bc855be",
+      "source_policy": {
+        "kind": "go-explore-action-run",
+        "sha256": "495217230c12ff1bbae66f9e8e65796bfdf88fd86d9dffc4e09be96d9f51a894"
+      },
+      "trace_sha256": {
+        "unpooled_observations": "beb8c20a66b91da003afd5bcb3a98c6eb17f536adef6aee624b110f55cf9e5c8",
+        "pooled_observations": "ca63f6c851ca8a2bc89b2568dc9f3b7db5243aebd486bdcd0a20704e2a0c6ac2",
+        "ram": "e82b49b871b0fdf178aa0253903e0b3372a6fbfe7f5455e76f533bcdc415e039",
+        "transitions": "067ea407d0dd21acf5aca6f69d00dd14e0461099e25750643d3ae62d578597a8"
+      }
+    },
+    "Level1-2": {
+      "steps": 1292,
+      "state_sha256": "68d94ad097de8920a4ec5035be30cb6ec38b0bcdf48fcf65360c07b8e337900a",
+      "program_sha256": "437f59ecd77eee17a08dfb9eea5f3756e5c13401e7dc4c59576747a3ae246103",
+      "source_policy": {
+        "kind": "beam-search-action-run",
+        "sha256": "a4d1a11654030f3088f947b272e6fa8075c4f95e02ad6abdcf3cf661838dd531"
+      },
+      "trace_sha256": {
+        "unpooled_observations": "d7027e3d0849a00de1b55776a7b6ed0dd2ddc6d3ca77638fb480ec57a52fed0e",
+        "pooled_observations": "7c13221d7c197656904eb2e9149dad15b744267005def4a4bf7cdc1c51f1d0b8",
+        "ram": "eba16a2a88e19c2dde60407134927512312335b162d1f6b98a18ad4f39762f03",
+        "transitions": "f32c7cf3c9ea88bea7eca3d57f8128d6226a4b050dab3bab5220c626d39a4a37"
+      }
+    },
+    "Level1-3": {
+      "steps": 672,
+      "state_sha256": "f83f72d6e46d8ebe580bde2ce473faa1aa736640c9e99b4358867ace6c5d64bb",
+      "program_sha256": "a4cf4b73e95165edeb33b00e6108ea6210a1cc22f9a1f1f07d82d450715c9bd6",
+      "source_policy": {
+        "kind": "go-explore-action-run",
+        "sha256": "2836f05642151adf53a7fea273ecbdec3bb63dfaf25070ac0d608f783501d9af"
+      },
+      "trace_sha256": {
+        "unpooled_observations": "bbc5d298ff507b199b1e317c03804a8fc583d0fa0350addb6bf5841ceee13153",
+        "pooled_observations": "a2d88439c955170780d84ed2b0f45d1e4da1f428a1f57aa505a388dc010f87ca",
+        "ram": "13f30d5d97a1a4f350ac9133b58ccf81b2d1c1f8a836631a409318f74481c292",
+        "transitions": "25e6a547c77ec8b658f2d5506297666288a30ef43354de6207a6811456ea7766"
+      }
+    },
+    "Level1-4": {
+      "steps": 654,
+      "state_sha256": "d763572ad5ea3382b7ad901b3f4bfe991fc641cf5251f8223c32f532896ed8b6",
+      "program_sha256": "ff1e788f52f521cf0f2e46b60074cbb4becb4c89b5a104c03acffa6075eb9c3b",
+      "source_policy": {
+        "kind": "go-explore-action-run",
+        "sha256": "03790ea57649b99fdbb844dce6a320492a9d920f3a24e7f0e1aefcb1d6a132a5"
+      },
+      "trace_sha256": {
+        "unpooled_observations": "423147968b26345a4510d0b882b882660e96db0b745b1c82c32b8fccdd9b57ea",
+        "pooled_observations": "ecf0853ba38aa24d9395ce2adcc4721fb075f792f0e9cd5def3a3eac6096984c",
+        "ram": "d91eb7c849baaaa2bfd89ebebd0e93b3256cddd61fae4f7958d86375a61b3888",
+        "transitions": "ee835a77381b6ddef08742c5b6082e942db7201cdfe7078db1a25ccf0704e0b5"
+      }
+    },
+    "Level2-1": {
+      "steps": 1636,
+      "state_sha256": "c28805914436a33ec61b0fff8e0c52e9ac94db13022343fda462f19d4bc373be",
+      "program_sha256": "55c32ba40c5f27ef3a63da177324f0aa5e9edcb7ff83b2c2ff6d948d432ee7b8",
+      "source_policy": {
+        "kind": "go-explore-action-run",
+        "sha256": "a0f7f25a2cbb7aae47a775410bde37dc6e7a6efbd3bd7b51b910ab7a56b18565"
+      },
+      "trace_sha256": {
+        "unpooled_observations": "4a989765b285389be8830e31b70c461beaac573ab1fc9ad58972d32bd06d923c",
+        "pooled_observations": "6c7c3d0b7b10e54238cf8d2f9e21212df0d62b10772012f6a8d121a46a629393",
+        "ram": "ba048bffc8542fbe335b9cc31cba1b6c44953f55540fe77b92b2777433f195b2",
+        "transitions": "4b32f03263b82c7396f5024539e707fe2197d1f1c01711774365a0cb836335d1"
+      }
+    },
+    "Level2-2": {
+      "steps": 1485,
+      "state_sha256": "b181e90e68ef020277d75965a7d3be207596f3b9382c5f59f323a0835ec89678",
+      "program_sha256": "20ccf3ffee062501cdedfc5cf75487e488c80d3dc73bf2d8ffeacddbec3d1c81",
+      "source_policy": {
+        "kind": "go-explore-action-run",
+        "sha256": "31b7976449f242f01ce6b191513d89d1b947abb33bb50a4f31ad3e61192d7951"
+      },
+      "trace_sha256": {
+        "unpooled_observations": "6747755341cacb3616c0a0f777682d12202f16ae8aea9459ce76330b80d8bc70",
+        "pooled_observations": "559c117dc54bca0a061e9152a1bfd34ba0f9fde1ecd0ec3afb25cd2e83ce84cc",
+        "ram": "0a14f31859c496d6e9f70ccf2c2eda59d01dc251687c1e8c74ba86d94fe17165",
+        "transitions": "931f708b711d3db2f87caf6389b9b96678ed144cb9297da1cfe0d45b68ebd8af"
+      }
+    },
+    "Level2-3": {
+      "steps": 870,
+      "state_sha256": "5ec99fa879492561440c2720777f8b000746fa8b0d87f606cd80b5d7a87c5a24",
+      "program_sha256": "e912b123370394dad9eb67c0458fe5a965a34e2241656259e57c4381fc4c95ed",
+      "source_policy": {
+        "kind": "go-explore-action-run",
+        "sha256": "1f5614c36c5752c1217abc169f05ce041a0565e3dcfc09e8efc698ba42f1ea36"
+      },
+      "trace_sha256": {
+        "unpooled_observations": "863a8ff81321bc1d60c06ad621582647818e851b068fab57f57146a6373b953e",
+        "pooled_observations": "83110fb6da9a47a11270889e9b03a3aee7d67525fae57893cdbf54f377c3cdb0",
+        "ram": "82bb3a7f1195d69e79f188a583df7dbeaf2332911a868ae1c98cb601119603fa",
+        "transitions": "13e96c8910ec4c8e205d855d7d9669c4628b33bf7b027a9c3be180346c41186e"
+      }
+    },
+    "Level2-4": {
+      "steps": 744,
+      "state_sha256": "506d2d7cd907bc42403363e7063b4567ff18de344dc094a62e4633a7d727e0c8",
+      "program_sha256": "b3ae2eb0ff7a696119666b92cab163c940ffb5682fa6563d17ab9ec50af0547c",
+      "source_policy": {
+        "kind": "go-explore-action-run",
+        "sha256": "3d4707e3b4d527e9c1450b56d19d282c0278b322971ee1b87173dffb380dcb91"
+      },
+      "trace_sha256": {
+        "unpooled_observations": "b60ec5fdf029decdfe1d6e17ea2ffe3f54eeb70f243de99da118c75b48fe6585",
+        "pooled_observations": "c2391c597504e694a6a5f7381469083abc9789c2e8f368727428c55082ffc4bd",
+        "ram": "8754befeb6db135f3c33dbc087ada6ce8e9cc9fefbfb01a5b902ac547c5e9605",
+        "transitions": "a88f6aaea76fe26142d3559d779c53d010ac96da63e0511af1f794ecd386f47b"
+      }
+    },
+    "Level3-1": {
+      "steps": 1258,
+      "state_sha256": "880c25f2fbf847a2f72fae4a04e5ddcf44aa58e01d72e1b9566735ccdc47f69f",
+      "program_sha256": "db72789d76a2439ecf06edd626a120584d10d3f55a70f7658acc44ae07863f09",
+      "source_policy": {
+        "kind": "go-explore-action-run",
+        "sha256": "1b7d89345638b88a4f7f46d0755b8cb5f497f0e45d4abe3f039655f6a68130c4"
+      },
+      "trace_sha256": {
+        "unpooled_observations": "8a9be3bbdfec905d219c80c46d25cabbbab0de837e128e77043710166455de46",
+        "pooled_observations": "8cef1f48a937325624f3d74e6cebc49243a0dd3b8810a3ea63fd07ff012f9bd0",
+        "ram": "174b84b8e94f25c66e26cfe761b5bf10aa858692a43f07d29d582f07f0f9b836",
+        "transitions": "84b1ff0eaa53d76fc737ab69d5b488a7d4e5336987431a1c343852901e4f6440"
+      }
+    },
+    "Level3-2": {
+      "steps": 975,
+      "state_sha256": "6f2d777ee67fd2ad63b448c670a9ecd5c23553ecebb3aeb157d4b3759e4d9818",
+      "program_sha256": "5b0734b37612686955e33ab5b3c3cd0353253e0ca8943955ec1aa90d184c425f",
+      "source_policy": {
+        "kind": "go-explore-action-run",
+        "sha256": "80c7a9870007a552e38bc2f7f23e807f550b1af329aa24b28b05397dcedc59e1"
+      },
+      "trace_sha256": {
+        "unpooled_observations": "814304a2d38e74179514142194b6e14a9d368c989e674858b21d1f5933dff7f4",
+        "pooled_observations": "1a80b637543072a4309d8c096c18a40c34b25421cc086df0f6aeeab70c15e3a9",
+        "ram": "8b65dbb5be46390d42cc8e28ffa1b114cf863b77d92127ddd8c6939b630dcb92",
+        "transitions": "a252ed17dd9092caffbba49f4ce71e99e37aac9f23eea0884f07e42894c94ca7"
+      }
+    },
+    "Level3-3": {
+      "steps": 828,
+      "state_sha256": "2bf6000585a5a82be7fb75eafe85d0b83555a84d3d81946d26ffe8924cbfa282",
+      "program_sha256": "ba6d97f00a70e1d2722188c63607c73fce0c1d4298281b5abb0db77fa147a039",
+      "source_policy": {
+        "kind": "go-explore-action-run",
+        "sha256": "ee74dae57f0096ea56a584e3da1a85732fdb73263b8da43b1f9cde0b4e751592"
+      },
+      "trace_sha256": {
+        "unpooled_observations": "8a00ebc612a7c101e59787ae296312394924ef3ea6b8ca30d92028134516950a",
+        "pooled_observations": "2a219f1c75f52b3767fd3eff1025caaf7c1eb7cdbea80e162ab7b3a4df538044",
+        "ram": "a970f9f1772660b81c89153937a96ba7a58d25315684e8e2c95cc1a9bb486144",
+        "transitions": "1a66e6ad1c0e182f5e9d040b61133a3d0210d86135f03727809ebb142aef464a"
+      }
+    },
+    "Level3-4": {
+      "steps": 524,
+      "state_sha256": "e22c5cdb58b881e71d13305ab450991424e9e889e1d968929cef3354d33928d3",
+      "program_sha256": "897edb4e1fc08c75e1ce4cbf3af39328952c79549171d4c8bc920841e3e94bd1",
+      "source_policy": {
+        "kind": "go-explore-action-run",
+        "sha256": "8e2b6c49a614cc344f63465e39b24daedcb51f14c41625d23222ad8f3ee95a60"
+      },
+      "trace_sha256": {
+        "unpooled_observations": "715dd639d45d359777ee2ba699adeda69bac2e43f7792dff217e901f7ed4b74d",
+        "pooled_observations": "5622ebdf01f6f05a0c67653dab2f672de6602c8f5b76f558edccd64d470aec10",
+        "ram": "8acd59bc53c7035a9e02e6e78bc6f94c777800121a96f80a2673b0d211036d0b",
+        "transitions": "22ef2f26369c3e5e7f57ea7610b4a0ae25639b0a1ff9b06ab1465cab91501513"
+      }
+    },
+    "Level4-1": {
+      "steps": 958,
+      "state_sha256": "0b9bd6357d3975fd3d7906892ed960cf06309bfd98135323374fa02d23f4ebc9",
+      "program_sha256": "2739c1aa0b151d12a87c3d0cc363a30507a8c4848aa2bf942022b703d70b6bc9",
+      "source_policy": {
+        "kind": "go-explore-action-run",
+        "sha256": "3321e8169c0bd568e2d32e40ac6485853b158d11a809aa7ef699793f2ca0f68a"
+      },
+      "trace_sha256": {
+        "unpooled_observations": "d541116c6509af58691c3514570bafe3fb5f93044d5f1a6231b6e309230ed3a2",
+        "pooled_observations": "adedf49d2a6cd5461abb7642e3388d0095db2da403377e7fdf7deb7e36880102",
+        "ram": "59ea60ced41c9242deff44470871dfdcff1e2959be6a59b006b03cfd1e5582a2",
+        "transitions": "210d65a075b7a3e40457a8c413494695e0963c7e102524f76fafbd24bfee170f"
+      }
+    },
+    "Level4-2": {
+      "steps": 1304,
+      "state_sha256": "9cfacc7e88747906011b1523da25da019bdaf6a66ec9dcea4f8339e5fc127c49",
+      "program_sha256": "3cda8640269d27fceecb2721c5f735bdce1a66b77980f18b454585c1d03ad30f",
+      "source_policy": {
+        "kind": "beam-search-action-run",
+        "sha256": "238a37f41cbe90797607ff8a3fc6bf29d0d92c3e87584f24dae66334248caa3d"
+      },
+      "trace_sha256": {
+        "unpooled_observations": "e54d2d8be79b0f5d2e8555bf31642d821d24e31cf8cef8f8e8384d31a415ec99",
+        "pooled_observations": "6a82329f04425991742215606d08e9d0ddd0fef6edf7b0fbf163dcdbfa51952d",
+        "ram": "069ea62dbff24706db9451ff61b1e626f2c6513e6a7a25b5a227a52bf6f2ef98",
+        "transitions": "968dcfd6dde393aae03ec84e42f4244996408590d30be36a6de20a6ae041f76b"
+      }
+    },
+    "Level4-3": {
+      "steps": 723,
+      "state_sha256": "fb3c7c08df6adc2bcba07a13ee06d7d6a6ec6af600d330ec80dc293b4c426fbe",
+      "program_sha256": "1619aec70c080b1d90a7c53cbdd09e7cb5ca75a658248c13df0fb2511a48c749",
+      "source_policy": {
+        "kind": "go-explore-action-run",
+        "sha256": "5d3d521c691254c9136d1cc1ef5b17a2e8be7b96336e38b11b67d391c7a5419d"
+      },
+      "trace_sha256": {
+        "unpooled_observations": "ef43cfb905f1c0e3066c7698fe97266cb79b8d749f3e40edb3b20e76b080a491",
+        "pooled_observations": "1a809e8f34dbf42a42c77a2ab7cd1f65bd984ba06caf76f70fec4ed706b3ebeb",
+        "ram": "098c425c7c8ce5f837dccfcee4fe55aea597840bef92ce89a11a50b962670831",
+        "transitions": "373357c493e3780f309313f4ad437413b5626c46194111f767dac646491ead2a"
+      }
+    },
+    "Level4-4": {
+      "steps": 676,
+      "state_sha256": "0fcc7abaa8b31ff5f1d3066a19bc5c6ddac9401698d1e158f9d2ae891d3abd50",
+      "program_sha256": "504083bb2e893186a1c041839068c024a5ae642cf38ad02ba527527742e270a8",
+      "source_policy": {
+        "kind": "go-explore-action-run",
+        "sha256": "9a15e39ea4e9b32f925549d982bff50fafd1161ff01879f7545ec7034a7caff5"
+      },
+      "trace_sha256": {
+        "unpooled_observations": "48dc9f0ae80c052ae6408fb4940bde7e147cb9ea3463735afbf71d72cb166565",
+        "pooled_observations": "1f50aa600a67358080706387b97bd208bb2c7342cf64d287e448df0f544fea9a",
+        "ram": "4d5fd0aeb902478aea56749eb10111323a6392c4c4c7715c49319b3ebe14378d",
+        "transitions": "3aa263567ce91c26bdb91431a377d21eefeb3e5df608381d51b7dee0294357b8"
+      }
+    },
+    "Level5-1": {
+      "steps": 919,
+      "state_sha256": "4d564a441afa5f8555aa1f50d580c67497c9d0e47cb6375bcb499b1e2fc21472",
+      "program_sha256": "088c055e957be288a4cad9248a053a3ab4112568efebb814971f808fc1696d0f",
+      "source_policy": {
+        "kind": "go-explore-action-run",
+        "sha256": "fb29cb68cd08c9de92f2af97e3eca04f7bb821b71b83163b2a9bca9a7bdb31a1"
+      },
+      "trace_sha256": {
+        "unpooled_observations": "ef47b3684826ebe597d9f0e82a5fcd1f7af57e55924bf90b01490b5fb1948dcb",
+        "pooled_observations": "164954fcf22c7f26ddf50e3ba56e1b9f91fd126933f4c9ca0049db2604e32249",
+        "ram": "9194ba031f0f8feccfb8e3cc30c71f26ff8c3860d9fb30ba32f6358689793506",
+        "transitions": "7bc268dabc3d880f81d8d3c031ba822be6617f18c999fc2fa04efc438811c955"
+      }
+    },
+    "Level5-2": {
+      "steps": 1082,
+      "state_sha256": "79a6a3fc47fcb01552c6fd132287cf0c170d33531e8251a010b5463f6a4d9f58",
+      "program_sha256": "293e574f232b8d8b40732d9e9c602d4bef193bb49eae29820f5d0c1ec12f156e",
+      "source_policy": {
+        "kind": "go-explore-action-run",
+        "sha256": "0d42a2c9d072cc937ca4302c6035580b64d68271a728ae1b9ed2c9d6a26707ac"
+      },
+      "trace_sha256": {
+        "unpooled_observations": "09d382786ad2eeac2525b536c40d142ae26aea34a3be6cb9a09bc62e90635771",
+        "pooled_observations": "e38db1405eac3d449148fc3559389101d482ce9ecd28713ce23087ae4318779d",
+        "ram": "132fb1f3716da6beea16cd572e91336388ecf7eb438d9e762b8c28e973310088",
+        "transitions": "740836fec4f13bf695db09aa32dc0eafad749c5a5e22250278a4c33e4838fb64"
+      }
+    },
+    "Level5-3": {
+      "steps": 799,
+      "state_sha256": "a08a0a5a65a02a76b5965d69cff60eb3c0127ed1a314094234550fcc0bf52120",
+      "program_sha256": "07ca31e08e0a6937a90b4f5508d3dccb8102c47abfae4bf1da7989601369fbc0",
+      "source_policy": {
+        "kind": "go-explore-action-run",
+        "sha256": "3d1033eb79039ef00c1af4a9842d2f453965c22610fcee61c85e7db1416fc3eb"
+      },
+      "trace_sha256": {
+        "unpooled_observations": "dd1ee762a676807660ea41b9a3338037100abe3f55773dd682065c767bc52941",
+        "pooled_observations": "d19385dc0e4c328d89d1107eb2a5b3f7008bb8a2995218e0dabb41f88da75105",
+        "ram": "bf4fa5e84a0d99c4a0f4895725cfa7dcb7619bbafd7b25e11a5c4f4830c31a08",
+        "transitions": "afbb9938460e4aa73405e0902eddbe3db35969d5c5351ad03fea0169bd113341"
+      }
+    },
+    "Level5-4": {
+      "steps": 765,
+      "state_sha256": "b117b603de0e59dcb5750501ac4789d5bf4d4935bbe6f2bc3c95d15e65c3818f",
+      "program_sha256": "325f152672e26de4b4ab437070df63388a961d31b2c3cfedf28196e901fa2bc9",
+      "source_policy": {
+        "kind": "go-explore-action-run",
+        "sha256": "8ec1aa3443d929f1bc95b612cabf5dcac8c1a308c33f3f773cd757d806c74136"
+      },
+      "trace_sha256": {
+        "unpooled_observations": "34abeaf6d7f8cd4a6aa768147aa5d925325914938f0dc4afbd03b052ddfb5a33",
+        "pooled_observations": "9fc85ec5b2530255ac5f0403b2275fa8ccbe78fd49ac8f5194870bdabc8d3fe3",
+        "ram": "cb0fc14b8e90727f06a4aa92c9a12d77a090e1d3a6714e0336262865fc585825",
+        "transitions": "fb44e41e4a6c93c572118df9cac25e8f6e1613f8405e8bbcfaf869169e3acaf7"
+      }
+    },
+    "Level6-1": {
+      "steps": 1037,
+      "state_sha256": "75d05079507dc36ad95aa24d4d851018422bf17f2fd0bf7399ffc05c52828f48",
+      "program_sha256": "f328b009f2d1f75e92798ca8bc572aacb1518f3650aef25bc10cbbcbeb8e5c3a",
+      "source_policy": {
+        "kind": "go-explore-action-run",
+        "sha256": "77cf03a4513698cc7f9238b3710e2b1d6bd6bba60c39568a30fe2819abb8463e"
+      },
+      "trace_sha256": {
+        "unpooled_observations": "c59ded0d7330e8fc81d47f49f848e494973936b7576620045fbc1d4b11e7bc50",
+        "pooled_observations": "05802a9848a337c637ebefd4a6f4386ef2be6166ab1ae8e1a651a988444a3924",
+        "ram": "ba1eb9f7db2decb459fdaf89ffa3f0d5a70e36e30a0429d04ccef65da0a7079d",
+        "transitions": "52e7b1f0451cd345f17a1ebc763f40ec1621029b1536fb889e013271605946bc"
+      }
+    },
+    "Level6-2": {
+      "steps": 1101,
+      "state_sha256": "2ae0abd5644a0ad5c833e3b1e41aad757b1b47d5fbf7520de13a020674c8be99",
+      "program_sha256": "acea1ea98732def635d7cfd6314679245f87ed38f3115b1943bb2c02236183f8",
+      "source_policy": {
+        "kind": "go-explore-action-run",
+        "sha256": "0e87217bb64788988b7fe91fbc64cfc602beb4711abacb6637cfa13b114e4649"
+      },
+      "trace_sha256": {
+        "unpooled_observations": "69df2f08b62addcb3ae4a8cc44f08175bfca5b94161c6044c20844a43b64bc03",
+        "pooled_observations": "8286eb737c3459f8d46fb30ef2ae135f4880fc72debb41ae29c324d9faf5868a",
+        "ram": "de660d98151d04a74a07e5088b9d910c3179b324e2b4bdfe77417f935ab0bab7",
+        "transitions": "5168f10c16216468068507e83195ce7a699aa69f7af9435bf73ac5b4a934b86c"
+      }
+    },
+    "Level6-3": {
+      "steps": 645,
+      "state_sha256": "3d94b4cc7aecee03b3bbf900b69e02a9ff41e57508468ae7767663fcd30e5439",
+      "program_sha256": "c117f4e796c05f73e8982cb50c9b5b59f6106e690a8768217004b543127ca7dd",
+      "source_policy": {
+        "kind": "go-explore-action-run",
+        "sha256": "4d4cc864fdb093a3a973278701c27f044d25cf74f79114d940f0e90842b33805"
+      },
+      "trace_sha256": {
+        "unpooled_observations": "69bfcfb422e5a4d14b224083c898b8104deedd768ba7ff4114388b6d57b6b444",
+        "pooled_observations": "fe622a02ccd7b6f33218de76f00129762c9fc767966fa965ac73f0f3366c2ddb",
+        "ram": "25a6714ba0f07f472746149ebd5dda50cee9fc340939c74ec4d8040f157b1102",
+        "transitions": "ad955d7d6cb4b6654c9769745c5794245fe414c3e187b3ba2c3e2e41bf779bf8"
+      }
+    },
+    "Level6-4": {
+      "steps": 634,
+      "state_sha256": "9e54573469957265b7bf337cbff02a386400a213b49e3a7b395a6e8d0e18a883",
+      "program_sha256": "6a05032e004d9f3db2ba57013d9824a9de57efdeb9f5a2d4c174494ac84f90a6",
+      "source_policy": {
+        "kind": "go-explore-action-run",
+        "sha256": "c3ef8d3a9d493f41ff5c040ea6dbad24781e48a02790e24da92b59fa247fb1f4"
+      },
+      "trace_sha256": {
+        "unpooled_observations": "e7cbf24e005eed46ae34ca0e3e64201e93688d0f88e622f45d1524408e85277a",
+        "pooled_observations": "373d7c7925927d8574af0838bddceec3071288e190fcb2157b1ad68ef04cb293",
+        "ram": "0f657bbc10cdaaea374f254a744f0cdf4d16bf02726f2802816aa91b70b44b7c",
+        "transitions": "6c4a77e1065caad314d904fd74a733c19e2b068a9ef7b99ab05f1997114ccef6"
+      }
+    },
+    "Level7-1": {
+      "steps": 1203,
+      "state_sha256": "199d2fb96ba552e4c330c9304d5089dde37b3e98853ca961ce819d583b3efa29",
+      "program_sha256": "e1d999a9be7f3bd9b873b2fbe44c96e0cd58ff59c9943bde0d2f684937e2b81d",
+      "source_policy": {
+        "kind": "go-explore-action-run",
+        "sha256": "7466b3af2880f752cd569c1df8a80cecf1e3d8a3c590c2109fc568124ed6f4c6"
+      },
+      "trace_sha256": {
+        "unpooled_observations": "f1f44321621f3752edc59e060669434899ee77edfa4dc5fca48e254cf29e7c28",
+        "pooled_observations": "431487d4b76ec1c5cf39842f96f09dde396b83f6e18bafdf0ce45d8f3a318b0e",
+        "ram": "5a0cc0bc098b8149c8f4f8774fb96578b6c372e981f081e4fea897d99b2c0aed",
+        "transitions": "69d07483b1e17b7147eafbff16a12e5a4354683198aabaaf51c2dc0913a3972d"
+      }
+    },
+    "Level7-2": {
+      "steps": 1249,
+      "state_sha256": "f5b7823b81d3d2a4e39b779d4f3296db2a332aad7f6f31785b300273ec92b5a0",
+      "program_sha256": "9d41f9f37774ac580a611ccf1422c80d9d991392e1958cdc3c49c9268a3d0f46",
+      "source_policy": {
+        "kind": "go-explore-action-run",
+        "sha256": "adfa114920ec226508b4459f19a447416b269efafa34a906aebf118e64b94e19"
+      },
+      "trace_sha256": {
+        "unpooled_observations": "db07152eb13e9edbdbfd8e7c7a30122f20621e3be2eaac722dedea714bee9fa3",
+        "pooled_observations": "2b86bbf43eeb512b00809f64067c402e823ee9e192c046ebbb5eff1432310153",
+        "ram": "0a2de35f5799caced718a42ea82da1a974bd1b8dc16aed6f8f618c19d8184eba",
+        "transitions": "0b0a30270c9b9fcb8c5df52b9af9c077bd94321d0afb209a9ccbd76f387253d8"
+      }
+    },
+    "Level7-3": {
+      "steps": 902,
+      "state_sha256": "adaf3965aa1f8735d3ce6350c71f48b179a29cfd4e3ff99d806a4b8534b95a54",
+      "program_sha256": "73594f0988c312836b32758d426cb8063a2328825a39538d04d8f3b8d38c711e",
+      "source_policy": {
+        "kind": "go-explore-action-run",
+        "sha256": "42176cd6004154dfc04a6c6ad408e4d9f6ece946ffd0e86a3f9f6599dc563a8e"
+      },
+      "trace_sha256": {
+        "unpooled_observations": "3f87decaf7e169f99fada18c1096a203e7fa4d8bf9d7db3cd0d952a34134d373",
+        "pooled_observations": "d6c733ff475a76de4c417a2ccccdab6734c449b7563e548f8d0f40e61fd01854",
+        "ram": "19b6986e468859aa9ce4b3e27ffa98f9df42e41d88e8246a04cf95d9acb8ae5c",
+        "transitions": "40b666b325292caecc9fbfed23348be2140b65adb6c30d8ed8a61e5ba74a9500"
+      }
+    },
+    "Level7-4": {
+      "steps": 728,
+      "state_sha256": "0cf2930b1615c6d895ccd724d220d03381efbdc82d3f617cb78d8c64e90ef749",
+      "program_sha256": "c33e0602bdf924efa35740fdc1034034c7267a3c7c4aa5004389afa360a58530",
+      "source_policy": {
+        "kind": "go-explore-action-run",
+        "sha256": "d93a69499ab3c7f5beb6367d81b9210344447cd351b9334e02951a4b1726af14"
+      },
+      "trace_sha256": {
+        "unpooled_observations": "a1679af154719b71345d0c7222d305291073252a71e5109d514e8ce49a427006",
+        "pooled_observations": "fdf8a39c4c18dc28cc22f13d2e571b7401d734ed55dfbcfa8d3d62abeac92ede",
+        "ram": "2aef1fe34eff505e20bc6fc47328b43710d4a0ee355f98217743ccaf56df8229",
+        "transitions": "aee11315a69e8b93891d1856ce95dcd26bea25916e2de3dcda1cea79b9bb1c31"
+      }
+    },
+    "Level8-1": {
+      "steps": 1922,
+      "state_sha256": "4c5cc4de6cf874a09efd3f76cb7de82d5f232549624b802ad538a8f4c5374556",
+      "program_sha256": "6570425bfeef6ff63ece71e2b39d969918be6b9ec234d5ce66f73682f3fabd35",
+      "source_policy": {
+        "kind": "go-explore-action-run",
+        "sha256": "9208ed3b72dccee549d4be918c497c18d5c7d7e237abeb92dbfc194d28654bed"
+      },
+      "trace_sha256": {
+        "unpooled_observations": "6d02193c0945bd007f411137dfec4a84b85155f65bbbefa203b3b1ca2f7ff50b",
+        "pooled_observations": "a0b14d6afe449677f357d494fe9d45b99bfac45dd52cc617f16bf87cf59f0a24",
+        "ram": "9e7346fd0044840885568b07ba6479b6010aafe0bbef2030db8645728ea435c3",
+        "transitions": "499075b5bc58e1e927e6d2a80631a00d31c0471932df1f8a9e5224bf52d35e7b"
+      }
+    },
+    "Level8-2": {
+      "steps": 1419,
+      "state_sha256": "2af3918b88e122547189e2306e3a57ac5651a83c39c52113182b3a9306fbac20",
+      "program_sha256": "fe39bffc16624227dfccc55cfa719e2a47bf9e25ef1c2dcbe93e806aed1bd87c",
+      "source_policy": {
+        "kind": "go-explore-action-run",
+        "sha256": "8d7312981dccddfed70e5d16755e0c2b2997d1aedf68a2dd03adae8bee2e0857"
+      },
+      "trace_sha256": {
+        "unpooled_observations": "37b0c865c87ff9df100a02ccf38f70a5fc84e9928ae40fd70f3bb5bd8d9ce236",
+        "pooled_observations": "5ce7ffe91afcbc42f6a5da94c08a71d32fd858aef9ae8f0420fbd3a264892029",
+        "ram": "dd7473b9fab214d920e986bfa322f72fd118f84e9d518de346c01e46d6ed86cc",
+        "transitions": "f18142accd815dc20f56d09bb4ff697e8bf9c9d3e6f4ef3d2ceb1876b167e32c"
+      }
+    },
+    "Level8-3": {
+      "steps": 1138,
+      "state_sha256": "fb02c8855249c54112c121c69db067dc5193c54e8e9e063fd74dc0b21a23e73c",
+      "program_sha256": "157bfcef42464b530dfc35ef01bd8fe61836e793393c39f330a93188c9c5d672",
+      "source_policy": {
+        "kind": "go-explore-action-run",
+        "sha256": "a34da629b4202379c531a684a6b7bf26ef86085592e85c40d0dbf245af7a4cfe"
+      },
+      "trace_sha256": {
+        "unpooled_observations": "82a10b264eb40ea5a1809d3da3ccaaeebd27a77c6ffb5398385f2b472f3e56cc",
+        "pooled_observations": "9ae5ca2d8799c379da292a24335f903fffb9144be60774db9b19a7901572d2cd",
+        "ram": "7b4a4f7e3c44a1c861ef206491fdf568e8b4d7a61529bbda3cb6720a558e5c32",
+        "transitions": "b2c874bf3d4161b3fff9e02fa496a46784f0cc1716c1b1e7f438884896971422"
+      }
+    },
+    "Level8-4": {
+      "steps": 1041,
+      "state_sha256": "d5545880f15abe21a5ba91b7f8f01ca0d3c72fa47fc9946f355f3680331dd61d",
+      "program_sha256": "8bf590e543e66e953888406c55581cea6e2a3f93d7f4205cc3ba8f072603e9fb",
+      "source_policy": {
+        "kind": "gradlab-hugging-face-checkpoint",
+        "sha256": "96ce3a93c7185ee42c74072c59d8b8f642196aff081a938cb4a18df25667ab1a",
+        "revision_url": "https://huggingface.co/tsilva/SuperMarioBros-Nes-v0_Level8-4/tree/2fc044dee7f1c80ff979413647885edd39ac638a"
+      },
+      "trace_sha256": {
+        "unpooled_observations": "3094317a39070f5d45f89c3da4709bc95abdd8676fedc0b0a1c9fdf3c41f85a6",
+        "pooled_observations": "ecef25d9a855dfc9bc76180b9cb9abb2a30c3ebe5d58f7e31b115ee6995c64ae",
+        "ram": "8e9130b977f6528ed28ee64d20a2afc64e0857f1aeb162d5815e612f16f7d0ab",
+        "transitions": "a37d1af3f5ce7ff476ad7ead1d24b706cc4e9e526016ef8bbf23866b3fe043c8"
+      }
+    }
+  }
+}
