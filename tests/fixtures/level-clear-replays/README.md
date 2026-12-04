@@ -32,14 +32,15 @@ ROM and the environment package, and runs on CPU.
 python -m pytest -q tests/test_level_clear_replays.py
 ```
 
-With a TurboBench build that supports environment replay suites, run `minimal`
-for Level 1-1 or `full` for all 32 clears from this repository's root:
+Run either replay suite from the repository root. The Makefile uses the
+published TurboBench through `uvx`.
 
 ```sh
-turbobench parity minimal \
-  --profiles tests/fixtures/level-clear-replays/parity-profiles.json \
-  --candidate env-supermariobrosnes-turbo-emu@artifact:/absolute/path/to/candidate.whl
+make parity-replay
+make parity-replay PARITY_PROFILE=full
 ```
 
-TurboBench's built-in `supermario/world1-v1` release profile retains its own
-seeded input stream.
+Both commands test the current checkout. Set `PARITY_VERSION` to check a
+published package against the same recorded inputs. See the [parity
+instructions](../../../CONTRIBUTING.md#parity-checks) for ROM discovery,
+receipt output, and exact-wheel release certification.

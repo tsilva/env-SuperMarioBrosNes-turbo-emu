@@ -121,6 +121,7 @@ local web player. See [training outputs and bounded runs](https://github.com/tsi
 
 - [Register your ROM](https://github.com/tsilva/env-SuperMarioBrosNes-turbo-emu/blob/main/API.md#playback)
 - [Native architecture](https://github.com/tsilva/env-SuperMarioBrosNes-turbo-emu/blob/main/ARCHITECTURE.md)
+- [Check parity with Stable Retro](https://github.com/tsilva/env-SuperMarioBrosNes-turbo-emu/blob/main/CONTRIBUTING.md#parity-checks) using `make parity` from the checkout.
 - [Build, test, and contribute](https://github.com/tsilva/env-SuperMarioBrosNes-turbo-emu/blob/main/CONTRIBUTING.md)
 
 ## License

@@ -75,7 +75,7 @@ include = [
 exclude = ["python/env_supermariobrosnes_turbo_emu/data/**/rom.nes"]
 
 [tool.uv]
-exclude-newer = "7 days"
+exclude-newer = "48 hours"
 constraint-dependencies = [
   "mistralai!=2.4.6",
   "guardrails-ai!=0.10.1",

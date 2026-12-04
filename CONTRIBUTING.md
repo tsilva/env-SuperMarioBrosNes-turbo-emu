@@ -27,24 +27,33 @@ cargo clippy --all-targets --all-features -- -D warnings
 make test
 ```
 
-Changes affecting emulation, states, rewards, termination, actions, or
-preprocessing must also pass TurboBench's parity profile against pinned
-original `stable-retro==1.0.1`:
+## Parity checks
+
+Changes to emulation, states, rewards, termination, actions, or preprocessing
+must pass the World 1 parity check.
+
+Run these commands from the repository root. Set `RETRO_DATA_PATH` to an import
+root containing `stable/SuperMarioBros-Nes-v0/rom.nes`, or point
+`TURBOBENCH_ROM_PATH` to the imported `rom.nes`. The Makefile runs the pinned
+published TurboBench through `uvx` and uses the saved states in this checkout.
+TurboBench builds checkout candidates in an isolated runtime and resolves PyPI
+candidates there as well.
 
 ```bash
-make parity
+make parity                          # Quick World 1 check of the checkout
+make parity-replay                   # Replay the Level 1-1 clear
+make parity-replay PARITY_PROFILE=full  # Replay all 32 level clears
+make parity PARITY_VERSION=latest    # Check the latest eligible PyPI version
 ```
 
-This quick checkout check is diagnostic and supports dirty worktrees. Set
-`TURBOBENCH` when the CLI is not available from the default sibling checkout,
-and set `PARITY_OUTPUT` to retain the receipt at a specific external path.
+Set `PARITY_VERSION` to an exact PyPI version to check it with either target.
+Checkout checks include tracked edits and nonignored untracked source.
+Set `PARITY_OUTPUT` to keep the diagnostic receipt at a specific external path.
+The [level-clear corpus](tests/fixtures/level-clear-replays/README.md) also has
+same-provider tests with pooling on and off.
 
-For complete stage routes, use the [level-clear replay corpus](tests/fixtures/level-clear-replays/README.md).
-The same-provider regression check replays 32 GradLab-format controller programs
-against frozen transition fingerprints with pooling on and off.
-
-Release evidence must use the exact final wheel and the full canonical
-workload:
+For release certification, run the full World 1 profile against the exact
+final wheel. The Makefile also verifies the receipt against the release gate.
 
 ```bash
 make parity-release \
@@ -81,7 +90,7 @@ review and are not granted rights by the MIT license. See [NOTICE.md](NOTICE.md)
 
 The patch auto-merge workflow requires both the PR author and event sender to be
 Dependabot. Maintainer-prepared updates retain the normal CI checks and require
-a manual merge. Dependency versions remain subject to the seven-day release-age
+a manual merge. Dependency versions remain subject to the 48-hour release-age
 policy.
 
 Keep the security constraints in `pyproject.toml` and `uv-tool.toml` aligned.

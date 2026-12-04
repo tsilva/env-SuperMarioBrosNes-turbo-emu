@@ -54,7 +54,7 @@ def test_security_constraints_keep_cooldown_and_python_compatibility() -> None:
     project_tool = project["tool"]["uv"]
 
     assert project["project"]["requires-python"] == ">=3.9"
-    assert project_tool["exclude-newer"] == tool["exclude-newer"] == "7 days"
+    assert project_tool["exclude-newer"] == tool["exclude-newer"] == "48 hours"
     assert project_tool["constraint-dependencies"] == tool["constraint-dependencies"]
 
     constraints = [Requirement(value) for value in project_tool["constraint-dependencies"]]

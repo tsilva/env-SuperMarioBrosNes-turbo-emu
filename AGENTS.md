@@ -15,6 +15,9 @@ The maintained procedure is `/Users/tsilva/.codex/skills/private-skills/private-
   with the canonical TurboBench workflow, publish verified official evidence
   to Hugging Face, and refresh the project benchmark documentation. Skill:
   `.codex/skills/mario-emu_benchmark-latest-release/SKILL.md`.
+- Use `$mario-emu_autoresearch-speed` for iterative stepping-throughput improvements
+  with TurboBench parity and paired measurements. Skill:
+  `.codex/skills/mario-emu_autoresearch-speed/SKILL.md`.
 
 ## Shared release procedure
 

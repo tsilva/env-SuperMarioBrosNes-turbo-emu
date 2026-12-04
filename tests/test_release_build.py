@@ -1,4 +1,5 @@
 import importlib.util
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -92,16 +93,41 @@ def test_release_validates_python_314_with_stable_abi_wheels():
 
     assert 'PYTHON_VERSION: "3.14"' in workflow
     assert 'features = ["abi3-py39", "extension-module"]' in cargo
-    assert '"turbobench-cli==2.0.6"' in workflow
-    assert "turbobench-cli=2026-09-02T14:27:04.219491Z" in workflow
-    assert "turbobench parity supermario/world1-v1" in workflow
+    assert 'make parity-release PARITY_WHEEL="${wheels[0]}"' in workflow
+    assert "PARITY_OUTPUT=parity-receipt PARITY_PYTHON=3.11" in workflow
 
 
-def test_diagnostic_parity_propagates_turbobench_failures():
+def test_parity_make_targets_resolve_checkout_and_release_candidates():
     root = Path(__file__).resolve().parents[1]
     makefile = (root / "Makefile").read_text(encoding="utf-8")
+    version = next(
+        line.split(" := ", 1)[1]
+        for line in makefile.splitlines()
+        if line.startswith("TURBOBENCH_VERSION := ")
+    )
 
-    assert 'parity:\n\t@set -e; \\' in makefile
+    def command(*args):
+        return subprocess.check_output(
+            ["make", "--no-print-directory", "-n", *args], cwd=root, text=True,
+        )
+
+    checkout = command("parity")
+    assert "uvx " in checkout
+    assert f'--from "turbobench-cli=={version}"' in checkout
+    assert f'--candidate "env-supermariobrosnes-turbo-emu@checkout:{root}"' in checkout
+    assert "--allow-dirty" in checkout
+    assert "set -e;" in checkout
+
+    package = command("parity-replay", "PARITY_PROFILE=full", "PARITY_VERSION=latest")
+    assert 'turbobench parity "full" --profiles' in package
+    assert '--candidate "env-supermariobrosnes-turbo-emu@latest"' in package
+    assert "--allow-dirty" not in package
+
+    wheel = command("parity-release", "PARITY_WHEEL=final.whl", "PARITY_OUTPUT=receipt")
+    assert 'dirname "final.whl"' in wheel
+    assert '--candidate "env-supermariobrosnes-turbo-emu@artifact:$wheel"' in wheel
+    assert "turbobench verify-parity" in wheel
+    assert "--require-canonical" in wheel
 
 
 def test_release_runs_source_gates_in_actions_and_metadata_locally():
