@@ -106,24 +106,19 @@ jobs:
         run: uv sync --frozen --extra dev --group dev --python 3.9
 
       - name: Install minimum runtime dependencies
-        run: >-
-          uv pip install
-          --python .venv/bin/python
-          --upgrade
-          --resolution lowest-direct
-          --only-binary numpy
-          "gymnasium>=1.1,<2"
-          "numpy>=1.26,<3"
+        uses: tsilva/.github/.github/actions/minimum-gymnasium-numpy@12835a045cc6dbaecb928e9d318f076fdc236a20
+        with:
+          gymnasium: ">=1.1,<2"
+          numpy: ">=1.26,<3"
+          operation: install
 
       - name: Build editable extension
         run: .venv/bin/python -m maturin develop --release
 
       - name: Show resolved runtime versions
-        run: >-
-          .venv/bin/python -c
-          "from importlib.metadata import version;
-          print('gymnasium=' + version('gymnasium'));
-          print('numpy=' + version('numpy'))"
+        uses: tsilva/.github/.github/actions/minimum-gymnasium-numpy@12835a045cc6dbaecb928e9d318f076fdc236a20
+        with:
+          operation: report
 
       - name: Run environment-contract and release tests
         run: >-
