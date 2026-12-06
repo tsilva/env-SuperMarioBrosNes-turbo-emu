@@ -13,14 +13,6 @@ jobs:
     if: github.event.pull_request.user.login == 'dependabot[bot]' && github.event.sender.login == 'dependabot[bot]'
     runs-on: ubuntu-latest
     steps:
-      - name: Read Dependabot metadata
-        id: metadata
-        uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
+      - uses: tsilva/.github/.github/actions/dependabot-patch-automerge@c6e7bfcfcea08a9ccb5612c09796e227109a5150
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
-      - name: Queue eligible patch update
-        if: steps.metadata.outputs.update-type == 'version-update:semver-patch'
-        run: gh pr merge --auto --squash "$PR_URL"
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          PR_URL: ${{ github.event.pull_request.html_url }}
