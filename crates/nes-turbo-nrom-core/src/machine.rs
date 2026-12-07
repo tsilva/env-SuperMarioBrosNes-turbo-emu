@@ -955,7 +955,9 @@ impl Ppu {
             let tile_y = local_y / 8;
             let fine_y = local_y & 7;
             let rows = (8 - fine_y).min(height - out_y);
-            let band = &mut dst[out_y * VISIBLE_FRAME_WIDTH..(out_y + rows) * VISIBLE_FRAME_WIDTH];
+            let band = dst[out_y * VISIBLE_FRAME_WIDTH..(out_y + rows) * VISIBLE_FRAME_WIDTH]
+                .as_chunks_mut::<VISIBLE_FRAME_WIDTH>()
+                .0;
             let mut out_x = 0usize;
 
             while out_x < VISIBLE_FRAME_WIDTH {
@@ -975,7 +977,7 @@ impl Ppu {
 
                 if run == 8 {
                     let quads = &gray_quads[palette_id as usize];
-                    for (tile_row, row) in band.chunks_exact_mut(VISIBLE_FRAME_WIDTH).enumerate() {
+                    for (tile_row, row) in band.iter_mut().enumerate() {
                         let pixels = self.chr_row_pixels(pattern_addr + tile_row);
                         write_full_bg_tile_gray_pixels(&mut row[out_x..out_x + 8], pixels, quads);
                     }
@@ -987,7 +989,7 @@ impl Ppu {
                         palette_gray[palette_base + 2],
                         palette_gray[palette_base + 3],
                     ];
-                    for (tile_row, row) in band.chunks_exact_mut(VISIBLE_FRAME_WIDTH).enumerate() {
+                    for (tile_row, row) in band.iter_mut().enumerate() {
                         let pixels = self.chr_row_pixels(pattern_addr + tile_row);
                         for col in 0..run {
                             let pixel = ((pixels >> ((fine_x + col) * 2)) & 3) as usize;
