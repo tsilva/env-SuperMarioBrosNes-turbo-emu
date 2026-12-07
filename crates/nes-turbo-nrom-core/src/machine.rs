@@ -2603,14 +2603,8 @@ impl<T: PpuTiming> NromCore<T> {
 
     #[inline]
     pub fn set_zn(&mut self, value: u8) {
-        let mut p = self.cpu.p & !(FLAG_Z | FLAG_N);
-        if value == 0 {
-            p |= FLAG_Z;
-        }
-        if value & 0x80 != 0 {
-            p |= FLAG_N;
-        }
-        self.cpu.p = p | FLAG_U;
+        let flags = (value & FLAG_N) | (u8::from(value == 0) * FLAG_Z);
+        self.cpu.p = (self.cpu.p & !(FLAG_Z | FLAG_N)) | flags | FLAG_U;
     }
 
     #[inline]
@@ -4095,6 +4089,29 @@ mod tests {
         set_sprite(&mut ppu, 1, 74, 7, 0x22, 44);
         set_sprite(&mut ppu, 2, 190, 9, 0xc3, 250);
         ppu
+    }
+
+    #[test]
+    fn zero_and_negative_flags_preserve_the_other_status_bits() {
+        let cart = Cartridge {
+            prg_rom: vec![0; 0x4000],
+            chr_rom: vec![0; 0x2000],
+            vertical_mirroring: true,
+        };
+        let mut core = NromCore::<TestPpuTiming>::new(cart);
+        for flags in 0..=u8::MAX {
+            for value in [0, 1, 127, 128, 255] {
+                core.cpu.p = flags;
+                core.set_zn(value);
+                assert_eq!(
+                    core.cpu.p & !(FLAG_Z | FLAG_N | FLAG_U),
+                    flags & !(FLAG_Z | FLAG_N | FLAG_U)
+                );
+                assert_eq!(core.flag(FLAG_Z), value == 0);
+                assert_eq!(core.flag(FLAG_N), value >= 128);
+                assert!(core.flag(FLAG_U));
+            }
+        }
     }
 
     #[test]
