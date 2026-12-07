@@ -528,9 +528,33 @@ jobs:
           find dist -type f ! -empty -exec cp {} release-assets/ \;
 
       - name: Create GitHub release
+        if: github.event_name == 'push'
         uses: tsilva/.github/.github/actions/publish-github-package-release@59d5769b469fa2b1cdcd463e7484c0215f959dc6
         with:
           tag: ${{ needs.validate.outputs.release_tag }}
           asset-directory: release-assets
           notes-file: ${{ runner.temp }}/release-notes.md
           require-existing-tag: 'true'
+
+      - name: Checkout the shared release publisher for a retry
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: tsilva/.github
+          ref: 59d5769b469fa2b1cdcd463e7484c0215f959dc6
+          path: .release-publisher
+          persist-credentials: false
+
+      - name: Create GitHub release at the validated tag commit
+        if: github.event_name == 'workflow_dispatch'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ needs.validate.outputs.release_tag }}
+          RELEASE_SHA: ${{ inputs.ref }}
+          ASSET_DIRECTORY: release-assets
+          NOTES_FILE: ${{ runner.temp }}/release-notes.md
+          REQUIRE_EXISTING_TAG: 'true'
+        run: |
+          test "$(git rev-parse HEAD)" = "$RELEASE_SHA"
+          GITHUB_SHA="$RELEASE_SHA" python3 .release-publisher/.github/actions/publish-github-package-release/publish.py
