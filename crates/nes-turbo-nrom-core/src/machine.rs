@@ -2514,6 +2514,15 @@ impl<T: PpuTiming> NromCore<T> {
 
     #[inline]
     pub(crate) fn fetch_u16(&mut self) -> u16 {
+        let pc = self.cpu.pc;
+        if (0x8000..u16::MAX).contains(&pc) {
+            let offset = usize::from(pc - 0x8000) & self.prg_addr_mask;
+            // The slice exists only when both bytes are in the same PRG bank.
+            if let Some([low, high]) = self.prg_rom.get(offset..offset + 2) {
+                self.cpu.pc = pc.wrapping_add(2);
+                return u16::from_le_bytes([*low, *high]);
+            }
+        }
         let lo = self.fetch_u8() as u16;
         let hi = self.fetch_u8() as u16;
         lo | (hi << 8)
@@ -4080,6 +4089,31 @@ mod tests {
         set_sprite(&mut ppu, 1, 74, 7, 0x22, 44);
         set_sprite(&mut ppu, 2, 190, 9, 0xc3, 250);
         ppu
+    }
+
+    #[test]
+    fn word_fetch_matches_bus_reads_at_rom_and_mirror_boundaries() {
+        for prg_len in [0x4000, 0x8000] {
+            let cart = Cartridge {
+                prg_rom: (0..prg_len).map(|offset| (offset % 251) as u8).collect(),
+                chr_rom: vec![0; 0x2000],
+                vertical_mirroring: true,
+            };
+            let mut core = NromCore::<TestPpuTiming>::new(cart);
+            core.ram[0] = 0x65;
+            for pc in [
+                0x0000u16, 0x7fff, 0x8000, 0xbffe, 0xbfff, 0xc000, 0xfffe, 0xffff,
+            ] {
+                core.cpu.pc = pc;
+                let expected = core.cpu_read_u16(pc);
+                assert_eq!(
+                    core.fetch_u16(),
+                    expected,
+                    "PRG length {prg_len:#x}, PC {pc:#x}"
+                );
+                assert_eq!(core.cpu.pc, pc.wrapping_add(2));
+            }
+        }
     }
 
     #[test]
