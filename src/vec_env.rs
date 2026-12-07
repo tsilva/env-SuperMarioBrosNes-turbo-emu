@@ -3,6 +3,7 @@ use crate::emulator::{
     NesEmulator, StateLoadError, RGB_CHANNELS, VISIBLE_FRAME_HEIGHT, VISIBLE_FRAME_WIDTH,
 };
 use crate::profiler::Profiler;
+use nes_turbo_nrom_core::Ppu;
 use rayon::prelude::*;
 use smb_turbo_driver::{decode_extra_info, selected_extra_info_width};
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
@@ -1256,6 +1257,57 @@ fn write_info_from_env(
     *xscroll_lo_out = signals.xscroll_lo;
 }
 
+fn step_pooled_frames(
+    config: VecEnvConfig,
+    env: &mut NesEmulator,
+    controller_state: u8,
+    frames: [&mut [u8]; 2],
+    mut profiler: Option<&mut Profiler>,
+) -> (f32, bool, usize) {
+    let first_needed = config.frame_skip.saturating_sub(2);
+    let mut previous = None;
+    let mut reward = 0.0;
+    for index in 0..config.frame_skip {
+        reward += match &mut profiler {
+            Some(profiler) => env.step_frame_profiled(controller_state, profiler),
+            None => env.step_frame(controller_state),
+        };
+        let done = env.is_done();
+        if !done && index < first_needed {
+            // An early game over on the next frame may still need this frame.
+            previous = Some(env.ppu.clone());
+            continue;
+        }
+
+        if done {
+            if let Some(ppu) = previous.as_ref() {
+                write_pooled_source_frame(config, ppu, frames[(index - 1) & 1], &mut profiler);
+            }
+        }
+        write_pooled_source_frame(config, &env.ppu, frames[index & 1], &mut profiler);
+        if done {
+            return (reward, true, index + 1);
+        }
+        previous = None;
+    }
+    (reward, false, config.frame_skip)
+}
+
+fn write_pooled_source_frame(
+    config: VecEnvConfig,
+    ppu: &Ppu,
+    dst: &mut [u8],
+    profiler: &mut Option<&mut Profiler>,
+) {
+    if let Some(profiler) = profiler {
+        let start = Instant::now();
+        write_rgb_source_frame(config, ppu, dst);
+        profiler.record_render(start.elapsed());
+    } else {
+        write_rgb_source_frame(config, ppu, dst);
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
 fn step_one(
     config: VecEnvConfig,
@@ -1288,23 +1340,11 @@ fn step_one(
         let source_len = rgb_source_frame_len(config);
         let (frame_a, frame_b_rest) = scratch.split_at_mut(source_len);
         let frame_b = &mut frame_b_rest[..source_len];
-        let mut recent_count = 0usize;
-        for _ in 0..config.frame_skip {
-            reward += env.step_frame(controller_state);
-            if let Some(visual_frames) = &mut visual_frames {
-                visual_frames.capture(env);
-            }
-            let target = if recent_count & 1 == 0 {
-                &mut *frame_a
-            } else {
-                &mut *frame_b
-            };
-            write_rgb_source_frame(config, env, target);
-            recent_count += 1;
-            done = env.is_done();
-            if done {
-                break;
-            }
+        let recent_count;
+        (reward, done, recent_count) =
+            step_pooled_frames(config, env, controller_state, [frame_a, frame_b], None);
+        if let Some(visual_frames) = &mut visual_frames {
+            visual_frames.capture(env);
         }
         shift_stack_left(config, obs_chunk);
         write_maxpooled_rgb_frame_to_last_stack_slot(
@@ -1384,27 +1424,18 @@ fn step_one_profiled(
         let source_len = rgb_source_frame_len(config);
         let (frame_a, frame_b_rest) = scratch.split_at_mut(source_len);
         let frame_b = &mut frame_b_rest[..source_len];
-        let mut recent_count = 0usize;
-        for _ in 0..config.frame_skip {
-            reward += env.step_frame_profiled(controller_state, profiler);
-            if let Some(visual_frames) = &mut visual_frames {
-                let render_start = Instant::now();
-                visual_frames.capture(env);
-                profiler.record_render(render_start.elapsed());
-            }
-            let target = if recent_count & 1 == 0 {
-                &mut *frame_a
-            } else {
-                &mut *frame_b
-            };
+        let recent_count;
+        (reward, done, recent_count) = step_pooled_frames(
+            config,
+            env,
+            controller_state,
+            [frame_a, frame_b],
+            Some(profiler),
+        );
+        if let Some(visual_frames) = &mut visual_frames {
             let render_start = Instant::now();
-            write_rgb_source_frame(config, env, target);
+            visual_frames.capture(env);
             profiler.record_render(render_start.elapsed());
-            recent_count += 1;
-            done = env.is_done();
-            if done {
-                break;
-            }
         }
         let shift_start = Instant::now();
         shift_stack_left(config, obs_chunk);
@@ -1680,10 +1711,10 @@ fn write_native_frame(config: VecEnvConfig, env: &NesEmulator, dst: &mut [u8]) {
     }
 }
 
-fn write_rgb_source_frame(config: VecEnvConfig, env: &NesEmulator, dst: &mut [u8]) {
+fn write_rgb_source_frame(config: VecEnvConfig, ppu: &Ppu, dst: &mut [u8]) {
     let crop_top = native_crop_top(config);
     let crop_left = native_crop_left(config);
-    env.write_rgb_visible_frame_region(
+    ppu.write_rgb_visible_frame_region(
         dst,
         crop_top,
         crop_left,
@@ -2327,6 +2358,72 @@ mod tests {
             },
             (),
         )
+    }
+
+    #[test]
+    fn pooled_render_keeps_the_last_two_frames_on_every_terminal_subframe() {
+        let config = VecEnvConfig {
+            num_envs: 1,
+            num_threads: 1,
+            parallel_env_threshold: PARALLEL_ENV_THRESHOLD,
+            frame_skip: 4,
+            grayscale: false,
+            frame_stack: 1,
+            frame_maxpool: true,
+            noop_reset_max: 0,
+            sticky_action_prob: 0.0,
+            crop_top: 0,
+            crop_bottom: VISIBLE_FRAME_HEIGHT - 8,
+            crop_left: 0,
+            crop_right: VISIBLE_FRAME_WIDTH - 8,
+            crop_mode: CropMode::Remove,
+            crop_fill: 0,
+            resize_width: 8,
+            resize_height: 8,
+            resize_algorithm: ResizeAlgorithm::Nearest,
+        };
+        let mut prg_rom = vec![0; 32768];
+        // Enable NMI and wait. Each NMI decrements lives and changes the backdrop.
+        prg_rom[..8].copy_from_slice(&[0xa9, 0x80, 0x8d, 0x00, 0x20, 0x4c, 0x05, 0x80]);
+        let nmi = [
+            0xce, 0x5a, 0x07, 0xa9, 0x3f, 0x8d, 0x06, 0x20, 0xa9, 0x00, 0x8d, 0x06, 0x20, 0xad,
+            0x5a, 0x07, 0x29, 0x0f, 0x8d, 0x07, 0x20, 0x40,
+        ];
+        prg_rom[0x100..0x100 + nmi.len()].copy_from_slice(&nmi);
+        prg_rom[0x7ffa..0x7ffe].copy_from_slice(&[0x00, 0x81, 0x00, 0x80]);
+        let cartridge = Cartridge {
+            prg_rom,
+            chr_rom: vec![0; 8192],
+            vertical_mirroring: true,
+        };
+        let source_len = rgb_source_frame_len(config);
+        for terminal_frame in 1..=5 {
+            let mut env = NesEmulator::new_with_options(cartridge.clone(), ());
+            env.ram[0x075a] = terminal_frame - 1;
+            let mut reference = env.clone();
+            let mut expected = [vec![0; source_len], vec![0; source_len]];
+            let frames = usize::from(terminal_frame).min(config.frame_skip);
+            for index in 0..frames {
+                reference.step_frame(0);
+                assert_eq!(
+                    reference.is_done(),
+                    index + 1 == usize::from(terminal_frame)
+                );
+                write_rgb_source_frame(config, &reference.ppu, &mut expected[index & 1]);
+            }
+            if frames >= 2 {
+                assert_ne!(expected[0], expected[1]);
+            }
+
+            let mut first = vec![0; source_len];
+            let mut second = vec![0; source_len];
+            let (_, done, count) =
+                step_pooled_frames(config, &mut env, 0, [&mut first, &mut second], None);
+            assert_eq!(count, frames);
+            assert_eq!(done, reference.is_done());
+            assert_eq!(env.ram, reference.ram);
+            assert_eq!([first, second], expected);
+        }
     }
 
     #[test]

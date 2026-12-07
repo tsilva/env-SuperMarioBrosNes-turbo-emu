@@ -1031,6 +1031,23 @@ impl Ppu {
         self.draw_sprites_rgb_cropped(dst, crop_top, height);
     }
 
+    pub fn write_rgb_visible_frame_region(
+        &self,
+        dst: &mut [u8],
+        crop_top: usize,
+        crop_left: usize,
+        width: usize,
+        height: usize,
+    ) {
+        self.write_rgb_frame_region(
+            dst,
+            VISIBLE_FRAME_TOP + crop_top,
+            VISIBLE_FRAME_LEFT + crop_left,
+            width,
+            height,
+        );
+    }
+
     pub(crate) fn write_rgb_frame_region(
         &self,
         dst: &mut [u8],
@@ -2248,13 +2265,8 @@ impl<T: PpuTiming> NromCore<T> {
         width: usize,
         height: usize,
     ) {
-        self.ppu.write_rgb_frame_region(
-            dst,
-            VISIBLE_FRAME_TOP + crop_top,
-            VISIBLE_FRAME_LEFT + crop_left,
-            width,
-            height,
-        );
+        self.ppu
+            .write_rgb_visible_frame_region(dst, crop_top, crop_left, width, height);
     }
     #[inline]
     pub fn write_gray_frame(&self, dst: &mut [u8]) {
