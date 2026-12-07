@@ -1552,12 +1552,25 @@ fn write_maxpooled_rgb_frame_to_last_stack_slot(
         return;
     }
     if recent_count == 1 {
-        let src = if recent_count % 2 == 1 {
-            &frame_a[..]
-        } else {
-            frame_b
-        };
-        process_rgb_source_frame(config, resize_plan, src, dst);
+        process_rgb_source_frame(config, resize_plan, frame_a, dst);
+        return;
+    }
+    if config.grayscale && config.needs_resize() && config.resize_algorithm == ResizeAlgorithm::Area
+    {
+        let plane = resize_plan.src_width * resize_plan.src_height;
+        let (red_a, other_a) = frame_a.split_at_mut(plane);
+        let (green_a, blue_a) = other_a.split_at(plane);
+        let (red_b, other_b) = frame_b.split_at(plane);
+        let (green_b, blue_b) = other_b.split_at(plane);
+        // Store the grayscale plane in the first input frame's red plane.
+        for pixel in 0..plane {
+            red_a[pixel] = rgb_to_gray(
+                red_a[pixel].max(red_b[pixel]),
+                green_a[pixel].max(green_b[pixel]),
+                blue_a[pixel].max(blue_b[pixel]),
+            );
+        }
+        resize_frame_area(config, resize_plan, red_a, dst);
         return;
     }
     let source_len = rgb_source_frame_len(config);
