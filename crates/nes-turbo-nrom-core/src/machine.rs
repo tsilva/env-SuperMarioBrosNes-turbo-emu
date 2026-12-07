@@ -1039,7 +1039,7 @@ impl Ppu {
         width: usize,
         height: usize,
     ) {
-        self.write_rgb_frame_region(
+        self.write_frame_region::<false>(
             dst,
             VISIBLE_FRAME_TOP + crop_top,
             VISIBLE_FRAME_LEFT + crop_left,
@@ -1048,7 +1048,7 @@ impl Ppu {
         );
     }
 
-    pub(crate) fn write_rgb_frame_region(
+    pub fn write_visible_palette_frame_region(
         &self,
         dst: &mut [u8],
         crop_top: usize,
@@ -1056,11 +1056,35 @@ impl Ppu {
         width: usize,
         height: usize,
     ) {
-        debug_assert_eq!(dst.len(), width * height * RGB_CHANNELS);
+        self.write_frame_region::<true>(
+            dst,
+            VISIBLE_FRAME_TOP + crop_top,
+            VISIBLE_FRAME_LEFT + crop_left,
+            width,
+            height,
+        );
+    }
+
+    fn write_frame_region<const PALETTE_INDEX: bool>(
+        &self,
+        dst: &mut [u8],
+        crop_top: usize,
+        crop_left: usize,
+        width: usize,
+        height: usize,
+    ) {
         let plane = width * height;
+        debug_assert_eq!(
+            dst.len(),
+            if PALETTE_INDEX {
+                plane
+            } else {
+                plane * RGB_CHANNELS
+            }
+        );
         let (red, rest) = dst.split_at_mut(plane);
-        let (green, blue) = rest.split_at_mut(plane);
-        let backdrop = nes_rgb(self.palette[0]);
+        let (green, blue) = rest.split_at_mut(if PALETTE_INDEX { 0 } else { plane });
+        let backdrop = frame_region_color::<PALETTE_INDEX>(self.palette[0]);
         if self.mask & 0x08 == 0 {
             red.fill(backdrop[0]);
             green.fill(backdrop[1]);
@@ -1069,9 +1093,9 @@ impl Ppu {
             let palettes: [[[u8; 3]; 4]; 4] = std::array::from_fn(|palette| {
                 [
                     backdrop,
-                    nes_rgb(self.palette[palette * 4 + 1]),
-                    nes_rgb(self.palette[palette * 4 + 2]),
-                    nes_rgb(self.palette[palette * 4 + 3]),
+                    frame_region_color::<PALETTE_INDEX>(self.palette[palette * 4 + 1]),
+                    frame_region_color::<PALETTE_INDEX>(self.palette[palette * 4 + 2]),
+                    frame_region_color::<PALETTE_INDEX>(self.palette[palette * 4 + 3]),
                 ]
             });
             let pattern_base = usize::from(self.ctrl & 0x10) << 8;
@@ -1079,14 +1103,24 @@ impl Ppu {
                 let y = crop_top + out_y;
                 let start = out_y * width;
                 let red = &mut red[start..start + width];
-                let green = &mut green[start..start + width];
-                let blue = &mut blue[start..start + width];
+                let (green, blue) = if PALETTE_INDEX {
+                    (&mut green[..0], &mut blue[..0])
+                } else {
+                    (
+                        &mut green[start..start + width],
+                        &mut blue[start..start + width],
+                    )
+                };
                 if y == SMB_PLAYFIELD_START_ROW && self.has_late_hud_scroll() {
                     for x in 0..width {
-                        let [r, g, b] = nes_rgb(self.bg_color_index(crop_left + x, y));
+                        let [r, g, b] = frame_region_color::<PALETTE_INDEX>(
+                            self.bg_color_index(crop_left + x, y),
+                        );
                         red[x] = r;
-                        green[x] = g;
-                        blue[x] = b;
+                        if !PALETTE_INDEX {
+                            green[x] = g;
+                            blue[x] = b;
+                        }
                     }
                     continue;
                 }
@@ -1108,8 +1142,10 @@ impl Ppu {
                     let pixels = self.chr_row_pixels(pattern_row + tile_id * 16);
                     if pixels == 0 {
                         red[x..x + run].fill(backdrop[0]);
-                        green[x..x + run].fill(backdrop[1]);
-                        blue[x..x + run].fill(backdrop[2]);
+                        if !PALETTE_INDEX {
+                            green[x..x + run].fill(backdrop[1]);
+                            blue[x..x + run].fill(backdrop[2]);
+                        }
                     } else {
                         let attr =
                             self.nametable_read(table, 0x3c0 + (tile_y / 4) * 8 + tile_x / 4);
@@ -1119,15 +1155,17 @@ impl Ppu {
                             let [r, g, b] =
                                 palette[usize::from((pixels >> ((fine_x + offset) * 2)) & 3)];
                             red[x + offset] = r;
-                            green[x + offset] = g;
-                            blue[x + offset] = b;
+                            if !PALETTE_INDEX {
+                                green[x + offset] = g;
+                                blue[x + offset] = b;
+                            }
                         }
                     }
                     x += run;
                 }
             }
         }
-        self.draw_sprites_rgb_region(dst, crop_top, crop_left, width, height);
+        self.draw_sprites_frame_region::<PALETTE_INDEX>(dst, crop_top, crop_left, width, height);
     }
 
     #[inline]
@@ -1551,7 +1589,7 @@ impl Ppu {
         }
     }
 
-    pub(crate) fn draw_sprites_rgb_region(
+    fn draw_sprites_frame_region<const PALETTE_INDEX: bool>(
         &self,
         dst: &mut [u8],
         crop_top: usize,
@@ -1610,20 +1648,19 @@ impl Ppu {
                     let out_y = (screen_y - crop_top_i) as usize;
                     let out_x = (screen_x - crop_left_i) as usize;
                     let idx = out_y * width + out_x;
-                    if behind_background
+                    let index = if behind_background
                         && self.bg_pixel_opaque(screen_x as usize, screen_y as usize)
                     {
-                        let color =
-                            nes_rgb(self.bg_color_index(screen_x as usize, screen_y as usize));
-                        dst[idx] = color[0];
+                        self.bg_color_index(screen_x as usize, screen_y as usize)
+                    } else {
+                        self.palette[palette_base + pixel as usize]
+                    };
+                    let color = frame_region_color::<PALETTE_INDEX>(index);
+                    dst[idx] = color[0];
+                    if !PALETTE_INDEX {
                         dst[plane + idx] = color[1];
                         dst[plane * 2 + idx] = color[2];
-                        continue;
                     }
-                    let color = nes_rgb(self.palette[palette_base + pixel as usize]);
-                    dst[idx] = color[0];
-                    dst[plane + idx] = color[1];
-                    dst[plane * 2 + idx] = color[2];
                 }
             }
         }
@@ -1743,14 +1780,45 @@ impl Ppu {
 }
 
 const NES_GRAY_PALETTE: [u8; 64] = build_nes_gray_palette();
+const NES_MAX_POOLED_GRAY_PALETTE: [[u8; 64]; 64] = build_nes_max_pooled_gray_palette();
+
+#[inline]
+pub fn max_pooled_palette_gray(first: u8, second: u8) -> u8 {
+    NES_MAX_POOLED_GRAY_PALETTE[usize::from(first & 0x3f)][usize::from(second & 0x3f)]
+}
+
+const fn build_nes_max_pooled_gray_palette() -> [[u8; 64]; 64] {
+    let mut table = [[0; 64]; 64];
+    let mut first = 0;
+    while first < 64 {
+        let mut second = 0;
+        while second < 64 {
+            let mut rgb = NES_RGB_PALETTE[first];
+            let mut channel = 0;
+            while channel < 3 {
+                let other = NES_RGB_PALETTE[second][channel];
+                if other > rgb[channel] {
+                    rgb[channel] = other;
+                }
+                channel += 1;
+            }
+            table[first][second] = rgb_gray(rgb);
+            second += 1;
+        }
+        first += 1;
+    }
+    table
+}
+
+const fn rgb_gray(rgb: [u8; 3]) -> u8 {
+    (((rgb[0] as u32) * 77 + (rgb[1] as u32) * 150 + (rgb[2] as u32) * 29 + 128) >> 8) as u8
+}
 
 const fn build_nes_gray_palette() -> [u8; 64] {
     let mut table = [0; 64];
     let mut color = 0;
     while color < 64 {
-        let rgb = NES_RGB_PALETTE[color];
-        table[color] = (((rgb[0] as u32) * 77 + (rgb[1] as u32) * 150 + (rgb[2] as u32) * 29 + 128)
-            >> 8) as u8;
+        table[color] = rgb_gray(NES_RGB_PALETTE[color]);
         color += 1;
     }
     table
@@ -1759,6 +1827,15 @@ const fn build_nes_gray_palette() -> [u8; 64] {
 #[inline]
 fn nes_rgb(color: u8) -> [u8; 3] {
     NES_RGB_PALETTE[(color as usize) & 0x3f]
+}
+
+#[inline]
+fn frame_region_color<const PALETTE_INDEX: bool>(color: u8) -> [u8; 3] {
+    if PALETTE_INDEX {
+        [color & 0x3f, 0, 0]
+    } else {
+        nes_rgb(color)
+    }
 }
 
 const NES_RGB_PALETTE: [[u8; 3]; 64] = [

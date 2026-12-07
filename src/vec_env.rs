@@ -3,7 +3,7 @@ use crate::emulator::{
     NesEmulator, StateLoadError, RGB_CHANNELS, VISIBLE_FRAME_HEIGHT, VISIBLE_FRAME_WIDTH,
 };
 use crate::profiler::Profiler;
-use nes_turbo_nrom_core::Ppu;
+use nes_turbo_nrom_core::{max_pooled_palette_gray, Ppu};
 use rayon::prelude::*;
 use smb_turbo_driver::{decode_extra_info, selected_extra_info_width};
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
@@ -1299,12 +1299,21 @@ fn write_pooled_source_frame(
     dst: &mut [u8],
     profiler: &mut Option<&mut Profiler>,
 ) {
-    if let Some(profiler) = profiler {
-        let start = Instant::now();
-        write_rgb_source_frame(config, ppu, dst);
-        profiler.record_render(start.elapsed());
+    let start = profiler.as_ref().map(|_| Instant::now());
+    if config.uses_default_gray_mask_top_area_resize() {
+        let top_len = DEFAULT_MASK_CROP_TOP * VISIBLE_FRAME_WIDTH;
+        ppu.write_visible_palette_frame_region(
+            &mut dst[top_len..],
+            DEFAULT_MASK_CROP_TOP,
+            0,
+            VISIBLE_FRAME_WIDTH,
+            VISIBLE_FRAME_HEIGHT - DEFAULT_MASK_CROP_TOP,
+        );
     } else {
         write_rgb_source_frame(config, ppu, dst);
+    }
+    if let (Some(profiler), Some(start)) = (profiler, start) {
+        profiler.record_render(start.elapsed());
     }
 }
 
@@ -1337,7 +1346,7 @@ fn step_one(
     let mut reward = 0.0;
     let mut done = false;
     if config.frame_maxpool {
-        let source_len = rgb_source_frame_len(config);
+        let source_len = pooled_source_frame_len(config);
         let (frame_a, frame_b_rest) = scratch.split_at_mut(source_len);
         let frame_b = &mut frame_b_rest[..source_len];
         let recent_count;
@@ -1421,7 +1430,7 @@ fn step_one_profiled(
     let mut reward = 0.0;
     let mut done = false;
     if config.frame_maxpool {
-        let source_len = rgb_source_frame_len(config);
+        let source_len = pooled_source_frame_len(config);
         let (frame_a, frame_b_rest) = scratch.split_at_mut(source_len);
         let frame_b = &mut frame_b_rest[..source_len];
         let recent_count;
@@ -1580,6 +1589,20 @@ fn write_maxpooled_rgb_frame_to_last_stack_slot(
     let dst_start = (config.frame_stack - 1) * frame_len;
     let dst = &mut obs_chunk[dst_start..dst_start + frame_len];
     if recent_count == 0 {
+        return;
+    }
+    if config.uses_default_gray_mask_top_area_resize() {
+        let top_len = DEFAULT_MASK_CROP_TOP * VISIBLE_FRAME_WIDTH;
+        for pixel in top_len..frame_a.len() {
+            let color = frame_a[pixel];
+            let second = if recent_count == 1 {
+                color
+            } else {
+                frame_b[pixel]
+            };
+            frame_a[pixel] = max_pooled_palette_gray(color, second);
+        }
+        resize_full_gray_area_mask_top_32(frame_a, dst, config.crop_fill);
         return;
     }
     if recent_count == 1 {
@@ -1825,6 +1848,14 @@ fn rgb_source_frame_len(config: VecEnvConfig) -> usize {
     config.source_width() * config.source_height() * RGB_CHANNELS
 }
 
+fn pooled_source_frame_len(config: VecEnvConfig) -> usize {
+    if config.uses_default_gray_mask_top_area_resize() {
+        VISIBLE_FRAME_WIDTH * VISIBLE_FRAME_HEIGHT
+    } else {
+        rgb_source_frame_len(config)
+    }
+}
+
 #[inline]
 fn native_scratch_len(config: VecEnvConfig) -> usize {
     if config.needs_resize() {
@@ -1837,7 +1868,7 @@ fn native_scratch_len(config: VecEnvConfig) -> usize {
 #[inline]
 fn scratch_len(config: VecEnvConfig) -> usize {
     if config.frame_maxpool {
-        2 * rgb_source_frame_len(config)
+        2 * pooled_source_frame_len(config)
     } else {
         native_scratch_len(config)
     }
