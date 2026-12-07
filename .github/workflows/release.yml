@@ -7,15 +7,19 @@ on:
   workflow_dispatch:
     inputs:
       ref:
-        description: Exact main commit to validate without publication
+        description: Exact commit on main to validate
         required: true
+        type: string
+      publish_tag:
+        description: Existing annotated release tag to publish after validation (optional)
+        required: false
         type: string
 
 permissions:
   contents: read
 
 concurrency:
-  group: release-${{ github.ref }}
+  group: release-${{ inputs.publish_tag && format('refs/tags/{0}', inputs.publish_tag) || github.ref }}
   cancel-in-progress: false
 
 env:
@@ -30,6 +34,7 @@ jobs:
     runs-on: ubuntu-24.04
     outputs:
       version: ${{ steps.version.outputs.version }}
+      release_tag: ${{ steps.version.outputs.release_tag }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -101,23 +106,38 @@ jobs:
       - name: Resolve version
         id: version
         shell: bash
+        env:
+          PUBLISH_TAG: ${{ inputs.publish_tag }}
         run: |
           set -euo pipefail
           version="$(tr -d '[:space:]' < VERSION.txt)"
+          release_tag=
           if [[ "${GITHUB_REF_TYPE:-}" == "tag" ]]; then
-            tag_version="${GITHUB_REF_NAME#v}"
-            if [[ "$tag_version" != "$version" ]]; then
-              echo "Tag $GITHUB_REF_NAME does not match project version $version" >&2
+            release_tag="$GITHUB_REF_NAME"
+          elif [[ -n "$PUBLISH_TAG" ]]; then
+            if [[ ! "$PUBLISH_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+              echo "Expected an annotated patch, minor, or major release tag" >&2
               exit 1
             fi
+            if [[ "$(git cat-file -t "refs/tags/$PUBLISH_TAG")" != "tag" ||
+                  "$(git rev-parse --verify "refs/tags/$PUBLISH_TAG^{}")" != "$(git rev-parse HEAD)" ]]; then
+              echo "Publish tag must be an existing annotated tag for the requested commit" >&2
+              exit 1
+            fi
+            release_tag="$PUBLISH_TAG"
+          fi
+          if [[ -n "$release_tag" && "$release_tag" != "v$version" ]]; then
+            echo "Tag $release_tag does not match project version $version" >&2
+            exit 1
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "release_tag=$release_tag" >> "$GITHUB_OUTPUT"
 
       - name: Check version consistency
         run: uv run python .codex/skills/mario-emu_build-release/scripts/release_build.py check-version --version "${{ steps.version.outputs.version }}"
 
       - name: Check PyPI version is unused
-        if: github.event_name == 'push' && github.ref_type == 'tag'
+        if: steps.version.outputs.release_tag != ''
         run: uv run python .codex/skills/mario-emu_build-release/scripts/release_build.py check-pypi --version "${{ steps.version.outputs.version }}"
 
       - name: Run source checks
@@ -447,7 +467,7 @@ jobs:
 
   publish:
     name: Publish to PyPI
-    if: github.event_name == 'push' && github.ref_type == 'tag'
+    if: needs.validate.outputs.release_tag != ''
     needs:
       - validate
       - final-check
@@ -471,7 +491,7 @@ jobs:
 
   github-release:
     name: Publish GitHub release
-    if: github.event_name == 'push' && github.ref_type == 'tag'
+    if: needs.validate.outputs.release_tag != ''
     needs:
       - validate
       - publish
@@ -484,13 +504,16 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-          ref: ${{ github.sha }}
+          ref: ${{ inputs.ref || github.sha }}
       - name: Generate release notes from committed changes
         shell: bash
+        env:
+          RELEASE_VERSION: ${{ needs.validate.outputs.version }}
+          RELEASE_SHA: ${{ inputs.ref || github.sha }}
         run: |
           python3 .codex/skills/mario-emu_build-release/scripts/release_notes.py \
-            --version "${GITHUB_REF_NAME#v}" --tag-prefix "v" \
-            --ref "$GITHUB_SHA" > "$RUNNER_TEMP/release-notes.md"
+            --version "$RELEASE_VERSION" --tag-prefix "v" \
+            --ref "$RELEASE_SHA" > "$RUNNER_TEMP/release-notes.md"
       - name: Download audited distributions
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -507,7 +530,7 @@ jobs:
       - name: Create GitHub release
         uses: tsilva/.github/.github/actions/publish-github-package-release@59d5769b469fa2b1cdcd463e7484c0215f959dc6
         with:
-          tag: ${{ github.ref_name }}
+          tag: ${{ needs.validate.outputs.release_tag }}
           asset-directory: release-assets
           notes-file: ${{ runner.temp }}/release-notes.md
           require-existing-tag: 'true'

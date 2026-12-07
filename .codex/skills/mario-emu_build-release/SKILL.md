@@ -125,9 +125,22 @@ git describe --tags --exact-match HEAD
 ```
 
 4. Follow the shared monitoring and verification procedure for the `release.yml`
-tag-push run at the full `v<version>` commit SHA. A `workflow_dispatch` run
-validates artifacts but never publishes. Verify PyPI project `env-supermariobrosnes-turbo-emu` and
-the GitHub Release for the same tag.
+tag-push run at the full `v<version>` commit SHA. A dispatch with just `ref`
+validates artifacts without publishing. Verify PyPI project
+`env-supermariobrosnes-turbo-emu` and the GitHub Release for the same tag.
+
+If GitHub cannot retry a failed tag-push run, the authorized release operator
+can dispatch the existing tag from main:
+
+```bash
+gh workflow run release.yml --ref main -f ref=FULL_SHA -f publish_tag=vVERSION
+```
+
+Confirm the tagged commit is on main, the annotated tag still resolves to
+`FULL_SHA`, and the version is unused. The dispatch repeats all build, parity,
+and artifact checks before trusted publication. Monitor the exact dispatch run
+and its requested commit, since the run's head SHA identifies the workflow
+revision on main.
 
 Require the macOS arm64 and Linux x86_64 wheels plus one source distribution.
 Allow 30 attempts at 20-second intervals for PyPI visibility, with a
