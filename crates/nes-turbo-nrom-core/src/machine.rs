@@ -946,15 +946,16 @@ impl Ppu {
         let scroll_x = self.render_scroll_x_px() as usize;
         let scroll_y = self.scroll_y_px as usize;
 
-        for out_y in 0..height {
-            let y = crop_top + out_y;
-            debug_assert!(y >= 32);
-            let world_y = y + scroll_y;
+        debug_assert!(crop_top >= SMB_PLAYFIELD_START_ROW);
+        let mut out_y = 0;
+        while out_y < height {
+            let world_y = crop_top + out_y + scroll_y;
             let table_y = (world_y / 240) & 1;
             let local_y = world_y % 240;
             let tile_y = local_y / 8;
             let fine_y = local_y & 7;
-            let row_start = out_y * VISIBLE_FRAME_WIDTH;
+            let rows = (8 - fine_y).min(height - out_y);
+            let band = &mut dst[out_y * VISIBLE_FRAME_WIDTH..(out_y + rows) * VISIBLE_FRAME_WIDTH];
             let mut out_x = 0usize;
 
             while out_x < VISIBLE_FRAME_WIDTH {
@@ -970,15 +971,14 @@ impl Ppu {
                 let shift = ((tile_y & 0x02) << 1) | (tile_x & 0x02);
                 let palette_id = (attr >> shift) & 0x03;
                 let pattern_addr = pattern_base + tile_id * 16 + fine_y;
-                let pixels = self.chr_row_pixels(pattern_addr);
                 let run = (8 - fine_x).min(VISIBLE_FRAME_WIDTH - out_x);
 
-                if fine_x == 0 && run >= 8 {
-                    write_full_bg_tile_gray_pixels(
-                        &mut dst[row_start + out_x..row_start + out_x + 8],
-                        pixels,
-                        &gray_quads[palette_id as usize],
-                    );
+                if run == 8 {
+                    let quads = &gray_quads[palette_id as usize];
+                    for (tile_row, row) in band.chunks_exact_mut(VISIBLE_FRAME_WIDTH).enumerate() {
+                        let pixels = self.chr_row_pixels(pattern_addr + tile_row);
+                        write_full_bg_tile_gray_pixels(&mut row[out_x..out_x + 8], pixels, quads);
+                    }
                 } else {
                     let palette_base = (palette_id as usize) * 4;
                     let colors = [
@@ -987,14 +987,18 @@ impl Ppu {
                         palette_gray[palette_base + 2],
                         palette_gray[palette_base + 3],
                     ];
-                    for col in 0..run {
-                        let pixel = ((pixels >> ((fine_x + col) * 2)) & 3) as usize;
-                        dst[row_start + out_x + col] = colors[pixel];
+                    for (tile_row, row) in band.chunks_exact_mut(VISIBLE_FRAME_WIDTH).enumerate() {
+                        let pixels = self.chr_row_pixels(pattern_addr + tile_row);
+                        for col in 0..run {
+                            let pixel = ((pixels >> ((fine_x + col) * 2)) & 3) as usize;
+                            row[out_x + col] = colors[pixel];
+                        }
                     }
                 }
 
                 out_x += run;
             }
+            out_y += rows;
         }
     }
 
@@ -2514,6 +2518,15 @@ impl<T: PpuTiming> NromCore<T> {
 
     #[inline]
     pub(crate) fn fetch_u16(&mut self) -> u16 {
+        let pc = self.cpu.pc;
+        if (0x8000..u16::MAX).contains(&pc) {
+            let offset = usize::from(pc - 0x8000) & self.prg_addr_mask;
+            // The slice exists only when both bytes are in the same PRG bank.
+            if let Some([low, high]) = self.prg_rom.get(offset..offset + 2) {
+                self.cpu.pc = pc.wrapping_add(2);
+                return u16::from_le_bytes([*low, *high]);
+            }
+        }
         let lo = self.fetch_u8() as u16;
         let hi = self.fetch_u8() as u16;
         lo | (hi << 8)
@@ -4080,6 +4093,31 @@ mod tests {
         set_sprite(&mut ppu, 1, 74, 7, 0x22, 44);
         set_sprite(&mut ppu, 2, 190, 9, 0xc3, 250);
         ppu
+    }
+
+    #[test]
+    fn word_fetch_matches_bus_reads_at_rom_and_mirror_boundaries() {
+        for prg_len in [0x4000, 0x8000] {
+            let cart = Cartridge {
+                prg_rom: (0..prg_len).map(|offset| (offset % 251) as u8).collect(),
+                chr_rom: vec![0; 0x2000],
+                vertical_mirroring: true,
+            };
+            let mut core = NromCore::<TestPpuTiming>::new(cart);
+            core.ram[0] = 0x65;
+            for pc in [
+                0x0000u16, 0x7fff, 0x8000, 0xbffe, 0xbfff, 0xc000, 0xfffe, 0xffff,
+            ] {
+                core.cpu.pc = pc;
+                let expected = core.cpu_read_u16(pc);
+                assert_eq!(
+                    core.fetch_u16(),
+                    expected,
+                    "PRG length {prg_len:#x}, PC {pc:#x}"
+                );
+                assert_eq!(core.cpu.pc, pc.wrapping_add(2));
+            }
+        }
     }
 
     #[test]
