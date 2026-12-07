@@ -1593,15 +1593,7 @@ fn write_maxpooled_rgb_frame_to_last_stack_slot(
     }
     if config.uses_default_gray_mask_top_area_resize() {
         let top_len = DEFAULT_MASK_CROP_TOP * VISIBLE_FRAME_WIDTH;
-        for pixel in top_len..frame_a.len() {
-            let color = frame_a[pixel];
-            let second = if recent_count == 1 {
-                color
-            } else {
-                frame_b[pixel]
-            };
-            frame_a[pixel] = max_pooled_palette_gray(color, second);
-        }
+        pool_palette_frames(&mut frame_a[top_len..], &frame_b[top_len..], recent_count);
         resize_full_gray_area_mask_top_32(frame_a, dst, config.crop_fill);
         return;
     }
@@ -1632,6 +1624,33 @@ fn write_maxpooled_rgb_frame_to_last_stack_slot(
         frame_a[idx] = frame_a[idx].max(frame_b[idx]);
     }
     process_rgb_source_frame(config, resize_plan, &frame_a[..source_len], dst);
+}
+
+#[inline(never)]
+fn pool_palette_frames(first: &mut [u8], second: &[u8], recent_count: usize) {
+    if recent_count == 1 {
+        for color in first {
+            *color = max_pooled_palette_gray(*color, *color);
+        }
+        return;
+    }
+
+    let (first, first_tail) = first.as_chunks_mut::<16>();
+    let (second, second_tail) = second.as_chunks::<16>();
+    for (a, b) in first.iter_mut().zip(second) {
+        let first_color = a[0];
+        let second_color = b[0];
+        if *a == [first_color; 16] && *b == [second_color; 16] {
+            a.fill(max_pooled_palette_gray(first_color, second_color));
+        } else {
+            for (color, &other) in a.iter_mut().zip(b) {
+                *color = max_pooled_palette_gray(*color, other);
+            }
+        }
+    }
+    for (color, &other) in first_tail.iter_mut().zip(second_tail) {
+        *color = max_pooled_palette_gray(*color, other);
+    }
 }
 
 fn write_current_frame(
@@ -2389,6 +2408,24 @@ mod tests {
             },
             (),
         )
+    }
+
+    #[test]
+    fn palette_pooling_matches_scalar_lookup_for_uniform_and_mixed_blocks() {
+        let mut first = [17; 37];
+        let mut second = [42; 37];
+        first[19] = 3;
+        second[24] = 56;
+        first[36] = 62;
+        second[36] = 4;
+
+        for recent_count in [1, 2] {
+            let other = if recent_count == 1 { &first } else { &second };
+            let expected = std::array::from_fn(|i| max_pooled_palette_gray(first[i], other[i]));
+            let mut actual = first;
+            pool_palette_frames(&mut actual, &second, recent_count);
+            assert_eq!(actual, expected);
+        }
     }
 
     #[test]
