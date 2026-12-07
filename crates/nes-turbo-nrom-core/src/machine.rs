@@ -1041,15 +1041,73 @@ impl Ppu {
     ) {
         debug_assert_eq!(dst.len(), width * height * RGB_CHANNELS);
         let plane = width * height;
-        for out_y in 0..height {
-            let y = crop_top + out_y;
-            for out_x in 0..width {
-                let x = crop_left + out_x;
-                let color = nes_rgb(self.bg_color_index(x, y));
-                let idx = out_y * width + out_x;
-                dst[idx] = color[0];
-                dst[plane + idx] = color[1];
-                dst[plane * 2 + idx] = color[2];
+        let (red, rest) = dst.split_at_mut(plane);
+        let (green, blue) = rest.split_at_mut(plane);
+        let backdrop = nes_rgb(self.palette[0]);
+        if self.mask & 0x08 == 0 {
+            red.fill(backdrop[0]);
+            green.fill(backdrop[1]);
+            blue.fill(backdrop[2]);
+        } else {
+            let palettes: [[[u8; 3]; 4]; 4] = std::array::from_fn(|palette| {
+                [
+                    backdrop,
+                    nes_rgb(self.palette[palette * 4 + 1]),
+                    nes_rgb(self.palette[palette * 4 + 2]),
+                    nes_rgb(self.palette[palette * 4 + 3]),
+                ]
+            });
+            let pattern_base = usize::from(self.ctrl & 0x10) << 8;
+            for out_y in 0..height {
+                let y = crop_top + out_y;
+                let start = out_y * width;
+                let red = &mut red[start..start + width];
+                let green = &mut green[start..start + width];
+                let blue = &mut blue[start..start + width];
+                if y == SMB_PLAYFIELD_START_ROW && self.has_late_hud_scroll() {
+                    for x in 0..width {
+                        let [r, g, b] = nes_rgb(self.bg_color_index(crop_left + x, y));
+                        red[x] = r;
+                        green[x] = g;
+                        blue[x] = b;
+                    }
+                    continue;
+                }
+
+                let (scroll_x, scroll_y) = self.bg_scroll_at_row(y);
+                let world_y = y + scroll_y;
+                let table_y = (world_y / NES_HEIGHT) & 1;
+                let local_y = world_y % NES_HEIGHT;
+                let tile_y = local_y / 8;
+                let pattern_row = pattern_base + (local_y & 7);
+                let mut x = 0;
+                while x < width {
+                    let world_x = crop_left + x + scroll_x;
+                    let table = table_y * 2 + ((world_x / NES_WIDTH) & 1);
+                    let tile_x = (world_x & 255) / 8;
+                    let fine_x = world_x & 7;
+                    let run = (8 - fine_x).min(width - x);
+                    let tile_id = usize::from(self.nametable_read(table, tile_y * 32 + tile_x));
+                    let pixels = self.chr_row_pixels(pattern_row + tile_id * 16);
+                    if pixels == 0 {
+                        red[x..x + run].fill(backdrop[0]);
+                        green[x..x + run].fill(backdrop[1]);
+                        blue[x..x + run].fill(backdrop[2]);
+                    } else {
+                        let attr =
+                            self.nametable_read(table, 0x3c0 + (tile_y / 4) * 8 + tile_x / 4);
+                        let shift = ((tile_y & 2) << 1) | (tile_x & 2);
+                        let palette = &palettes[usize::from((attr >> shift) & 3)];
+                        for offset in 0..run {
+                            let [r, g, b] =
+                                palette[usize::from((pixels >> ((fine_x + offset) * 2)) & 3)];
+                            red[x + offset] = r;
+                            green[x + offset] = g;
+                            blue[x + offset] = b;
+                        }
+                    }
+                    x += run;
+                }
             }
         }
         self.draw_sprites_rgb_region(dst, crop_top, crop_left, width, height);
