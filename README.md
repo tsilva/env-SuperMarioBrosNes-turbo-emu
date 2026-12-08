@@ -24,7 +24,7 @@ throughput with frame max pooling off and 13.07× with pooling on** compared
 with Stable Retro 1.0.1 under matched TurboBench settings.
 [Full results and reproduction commands](https://github.com/tsilva/env-SuperMarioBrosNes-turbo-emu/blob/main/BENCHMARKS.md).
 
-![Side-by-side TurboBench replay of Stable Retro 1.0.1 and Mario Turbo 0.7.10](https://raw.githubusercontent.com/tsilva/env-SuperMarioBrosNes-turbo-emu/main/media/mario-promo/mario-v0.7.10-vs-stable-retro.gif)
+![Side-by-side TurboBench replay of Stable Retro 1.0.1 and Mario Turbo 0.7.10](https://raw.githubusercontent.com/tsilva/env-SuperMarioBrosNes-turbo-emu/main/media/mario-promo/mario-v0.7.10-vs-stable-retro.gif?layout=wide)
 
 *TurboBench replays the same actions on both emulators. The animation uses the
 measured 17.99× speedup for one environment with max pooling off.*
