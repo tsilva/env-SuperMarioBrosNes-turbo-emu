@@ -19,9 +19,9 @@ from typing import Any
 PROJECT = "env-supermariobrosnes-turbo-emu"
 BASELINE = "stable-retro"
 BASELINE_VERSION = "1.0.1"
-PROFILE = "supermario/canonical-v1"
-TURBOBENCH_RESULT_VERSION = "1.0.1"
-TURBOBENCH_VERIFIER_VERSION = "1.0.2"
+PROFILE = "supermario/world1-v1"
+PROFILE_SHA256 = "441e0d511a7a18be43a3e700c7abd66f68177a9be2ac9ec177e536fc4b104bd0"
+TURBOBENCH_VERSION = "2.0.13"
 HF_REPO_ID = "tsilva/env-supermariobrosnes-turbo-emu-benchmarks"
 INDEX_SCHEMA = "env-supermariobrosnes-turbo-emu.benchmark-index/v1"
 ROM_SHA256 = "f61548fdf1670cffefcc4f0b7bdcdd9eaba0c226e3b74f8666071496988248de"
@@ -151,11 +151,11 @@ def _verify_with_turbobench(bundle: Path, command_text: str) -> dict[str, Any]:
     version = _run([*command, "--version"])
     if (
         version.returncode
-        or version.stdout.strip() != f"turbobench {TURBOBENCH_VERIFIER_VERSION}"
+        or version.stdout.strip() != f"turbobench {TURBOBENCH_VERSION}"
     ):
         detail = version.stderr.strip() or version.stdout.strip() or "command failed"
         raise ValueError(
-            f"expected turbobench {TURBOBENCH_VERIFIER_VERSION}; got {detail!r} "
+            f"expected turbobench {TURBOBENCH_VERSION}; got {detail!r} "
             f"from {command_text!r}"
         )
     verified = _run([*command, "verify", str(bundle)])
@@ -190,11 +190,11 @@ def _bundle_entry(
     lock = _json(bundle / "resolved-lock.json")
     manifest = _json(bundle / "manifest.json")
 
-    if result.get("profile", {}).get("id") != PROFILE:
-        raise ValueError(f"expected profile {PROFILE}")
-    if result.get("tool", {}).get("version") != TURBOBENCH_RESULT_VERSION:
+    if result.get("profile") != {"id": PROFILE, "sha256": PROFILE_SHA256}:
+        raise ValueError(f"expected the recorded {PROFILE} profile")
+    if result.get("tool", {}).get("version") != TURBOBENCH_VERSION:
         raise ValueError(
-            f"bundle was not created by TurboBench {TURBOBENCH_RESULT_VERSION}"
+            f"bundle was not created by TurboBench {TURBOBENCH_VERSION}"
         )
     if result.get("claim", {}).get("status") != "official":
         raise ValueError("bundle claim is not official")
@@ -327,15 +327,14 @@ def _render_card(index: dict[str, Any]) -> str:
         "",
         "Official, first-party TurboBench evidence for published "
         "`env-supermariobrosnes-turbo-emu` releases compared with `stable-retro==1.0.1`.",
-        "Every bundle is portable, hash-bound, and independently checkable with "
-        "`turbobench verify`; this verifies integrity and consistency, not independent "
-        "reproduction or author identity.",
+        "`turbobench verify` checks the integrity and statistical consistency "
+        "of each bundle.",
         "",
-        "No ROM, local asset path, secret, or gameplay media is included.",
+        f"## Latest release {latest['package_version']}",
         "",
-        f"## Latest: {latest['package_version']}",
+        f"The release comparison uses `{latest['profile']['id']}` with frame max pooling off.",
         "",
-        f"Bundle ID: `{latest['bundle_id']}`",
+        f"Bundle ID `{latest['bundle_id']}`.",
         "",
         f"![Shape-local median SPS]({path}/chart.svg)",
         "",
@@ -374,7 +373,7 @@ def _render_card(index: dict[str, Any]) -> str:
             "```bash",
             f"hf download {index['repo_id']} --type dataset \\",
             f"  --revision v{latest['package_version']} --local-dir ./benchmark-evidence",
-            "turbobench verify \\",
+            f"uvx --from turbobench-cli=={latest['tool']['version']} turbobench verify \\",
             f"  ./benchmark-evidence/{path}",
             "```",
             "",

@@ -77,16 +77,14 @@ def test_other_projects_keep_the_seven_day_quarantine(monkeypatch) -> None:
         module.latest_release("another-project", require_eligible=True)
 
 
-def test_publication_uses_newer_verifier_for_recorded_harness(
-    tmp_path, monkeypatch
-) -> None:
+def test_publication_uses_the_pinned_release_harness(tmp_path, monkeypatch) -> None:
     module = _benchmark_release_module()
     calls = []
 
     def fake_run(command):
         calls.append(command)
         if command[-1] == "--version":
-            return subprocess.CompletedProcess(command, 0, "turbobench 1.0.2\n", "")
+            return subprocess.CompletedProcess(command, 0, "turbobench 2.0.13\n", "")
         return subprocess.CompletedProcess(
             command,
             0,
@@ -104,8 +102,7 @@ def test_publication_uses_newer_verifier_for_recorded_harness(
 
     result = module._verify_with_turbobench(tmp_path, "turbobench")
 
-    assert module.TURBOBENCH_RESULT_VERSION == "1.0.1"
-    assert module.TURBOBENCH_VERIFIER_VERSION == "1.0.2"
+    assert module.TURBOBENCH_VERSION == "2.0.13"
     assert result["passed"] is True
     assert calls == [
         ["turbobench", "--version"],

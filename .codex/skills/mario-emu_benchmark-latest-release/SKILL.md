@@ -17,13 +17,14 @@ after every gate passes.
   remains unchanged.
 - Baseline: `stable-retro@1.0.1` only. Do not add `stable-retro-turbo` to the
   public comparison unless the user explicitly changes that policy.
-- Benchmark harness: `turbobench-cli==1.0.1`, profile
-  `supermario/canonical-v1`, provider
-  Python `3.14`, with no `--quick`, `--force-busy`, `--allow-dirty`, `--steps`,
-  or `--shapes` overrides.
-- Publication verifier: `turbobench-cli==1.0.2`. Bundles retain their recorded
-  1.0.1 harness identity; use 1.0.2 only after the run because it verifies
-  Git-hosted bundles whose optional empty `media/` directory is omitted.
+- Benchmark and publication verifier: `turbobench-cli==2.0.13`, profile
+  `supermario/world1-v1`, provider Python `3.14`, with no `--quick`,
+  `--force-busy`, `--allow-dirty`, `--steps`, or `--shapes` overrides.
+  This release profile has max pooling off. Use the separate
+  `supermario/world1-maxpool-v1` profile for a matched pooling-on comparison.
+  The publication route accepts one canonical bundle per package version.
+- An existing run can be reused when the exact release, host, profile,
+  validity gates, and independently verified bundle meet this contract.
 - Host: the documented canonical x86-64 Linux host with AMD Ryzen 5 7600X
   (`beast-3` when that SSH alias is available). Never silently replace the
   official time series with another host.
@@ -66,17 +67,15 @@ On the canonical benchmark host:
 export TURBOBENCH_ASSET_ROOT=/home/tsilva/.local/share/turbobench/assets/stable
 ```
 
-3. Install the pinned harness and run the doctor:
+3. Run the pinned CLI in an isolated tool environment and check the profile:
 
 ```bash
-uv tool install --force \
-  --exclude-newer-package turbobench-cli=2026-08-13T14:50:17Z \
-  turbobench-cli==1.0.1
-turbobench --version
-turbobench doctor supermario/canonical-v1
+tb=(uvx --from turbobench-cli==2.0.13 turbobench)
+"${tb[@]}" --version
+"${tb[@]}" doctor supermario/world1-v1
 ```
 
-Require `turbobench 1.0.1` and a passing doctor. Stop on any prerequisite,
+Require `turbobench 2.0.13` and a passing doctor. Stop on any prerequisite,
 asset, platform, package-resolution, or load failure. Never use an override to
 turn a failed preflight into publishable evidence.
 
@@ -86,7 +85,7 @@ Choose a new external result directory. Keep bundles out of this Git working
 tree. Substitute the resolved version exactly:
 
 ```bash
-turbobench compare supermario/canonical-v1 \
+"${tb[@]}" compare supermario/world1-v1 \
   --left env-supermariobrosnes-turbo-emu@<VERSION> \
   --right stable-retro@1.0.1 \
   --python 3.14 \
@@ -100,7 +99,7 @@ fails, preserve any `.partial` directory for diagnosis and stop before HF.
 Verify the completed bundle independently with the same pinned CLI:
 
 ```bash
-turbobench verify <BUNDLE>
+"${tb[@]}" verify <BUNDLE>
 ```
 
 Require `passed: true`, `claim.status: official`, `validity.passed: true`, the
@@ -115,18 +114,9 @@ provider-runtime cache, or a `.partial` directory into the publication stage.
 
 ## 3. Prepare one HF commit
 
-Replace the benchmark harness with the pinned publication verifier before
-staging or checking a downloaded publication:
-
-```bash
-uv tool install --refresh --force \
-  --exclude-newer-package turbobench-cli=2026-08-13T15:41:56Z \
-  turbobench-cli==1.0.2
-turbobench --version
-```
-
-Require `turbobench 1.0.2`. This must not change the recorded harness version
-inside the already completed result bundle.
+Use the same pinned CLI to stage and verify. Pass
+`--turbobench-command 'uvx --from turbobench-cli==2.0.13 turbobench'`
+to the project helper when the CLI is not installed on PATH.
 
 Read the repository's local Runbox configuration. Require the approved
 `mario-benchmark-parent` profile to be ready before querying Hugging Face. If it
@@ -139,9 +129,18 @@ Use a new owner-only directory under the repository's ignored
 the verified local bundle. Keep the commit receipt and plan in `WORK`.
 
 ```bash
+set -o pipefail
+benchmark_receipt() {
+  python3 -c 'import json, sys
+receipts = [json.loads(line) for line in sys.stdin if line.startswith("{")]
+if len(receipts) != 1 or set(receipts[0]) != set(sys.argv[1:]):
+    raise SystemExit("Expected one Runbox benchmark receipt")
+print(json.dumps(receipts[0]))' "$@"
+}
+
 runbox --profile mario-benchmark-parent check
 runbox --profile mario-benchmark-parent run -- mario-benchmark-parent \
-  > "$WORK/parent.json"
+  | benchmark_receipt repository parent > "$WORK/parent.json"
 ```
 
 Require `repository` in the receipt to match the fixed dataset. Use the returned
@@ -167,6 +166,7 @@ if [ "$PARENT" != absent ]; then
 fi
 python3 .codex/skills/mario-emu_benchmark-latest-release/scripts/benchmark_release.py \
   stage --bundle "$BUNDLE" --version "$VERSION" --output "$PWD/$WORK/stage" \
+  --turbobench-command 'uvx --from turbobench-cli==2.0.13 turbobench' \
   "${index_args[@]}"
 "${benchmark_helper[@]}" prepare --stage "$PWD/$WORK/stage" --repository "$DATASET" \
   --project "$PROJECT" --version "$VERSION" --parent "$PARENT" > "$WORK/plan.json"
@@ -187,7 +187,8 @@ requires review before any further attempt.
 ```bash
 runbox --profile mario-benchmark-publish check
 runbox --profile mario-benchmark-publish run -- mario-benchmark-publish \
-  "$WORK/stage" "$WORK/plan.json" "$PLAN_SHA256" > "$WORK/receipt.json"
+  "$WORK/stage" "$WORK/plan.json" "$PLAN_SHA256" \
+  | benchmark_receipt repo_id version bundle_id tag commit > "$WORK/receipt.json"
 ```
 
 Select a new empty absolute `DOWNLOADED` directory. Verify the same tag and
@@ -197,7 +198,8 @@ exact published bytes anonymously, then run the benchmark's own verifier.
 "${benchmark_helper[@]}" download-back --plan "$PWD/$WORK/plan.json" \
   --receipt "$PWD/$WORK/receipt.json" --repository "$DATASET" --destination "$DOWNLOADED"
 python3 .codex/skills/mario-emu_benchmark-latest-release/scripts/benchmark_release.py \
-  verify-snapshot --root "$DOWNLOADED" --version "$VERSION"
+  verify-snapshot --root "$DOWNLOADED" --version "$VERSION" \
+  --turbobench-command 'uvx --from turbobench-cli==2.0.13 turbobench'
 ```
 
 Publication is complete only after this download-back verification passes.

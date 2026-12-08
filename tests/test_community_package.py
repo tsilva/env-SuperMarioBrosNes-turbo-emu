@@ -51,20 +51,23 @@ def test_installed_commands_cover_import_and_play():
     assert "smb-turbo-train" not in pyproject
 
 
-def test_readme_delegates_training_to_pinned_gradlab_recipes():
+def test_readme_links_to_pinned_gradlab_recipes():
     readme = (ROOT / "README.md").read_text()
+    api = (ROOT / "API.md").read_text()
+    training = api.split("## GradLab training", maxsplit=1)[1]
 
+    assert "blob/main/API.md#gradlab-training" in readme
     assert (
         "uvx --python 3.14 gradlab@0.2.4 train "
         "SuperMarioBros-Nes-v0/Level1-1/turbo-demo --rom-path "
         "/absolute/path/to/SuperMarioBros.nes"
-    ) in readme
+    ) in training
     assert (
         "uvx --python 3.14 gradlab@0.2.4 train "
         "SuperMarioBros-Nes-v0/Level1-1/go-explore-20m --rom-path "
         "/absolute/path/to/SuperMarioBros.nes"
-    ) in readme
-    assert "SuperMarioBros-Nes-v0/Level1-1/go-explore-jerk-20m" not in readme
+    ) in training
+    assert "SuperMarioBros-Nes-v0/Level1-1/go-explore-jerk-20m" not in training
     assert "smb-turbo train" not in readme
     assert "train.py" not in readme
 
@@ -72,7 +75,7 @@ def test_readme_delegates_training_to_pinned_gradlab_recipes():
 def test_readme_use_example_matches_action_batch_contract():
     readme = (ROOT / "README.md").read_text()
     use_section = readme.split("## Use from Python", maxsplit=1)[1].split(
-        "## Train with GradLab", maxsplit=1
+        "## License", maxsplit=1
     )[0]
 
     assert "use_restricted_actions=Actions.ALL" in use_section
@@ -84,7 +87,7 @@ def test_readme_leads_with_a_supported_first_run_path():
     readme = (ROOT / "README.md").read_text()
     pyproject = (ROOT / "pyproject.toml").read_text()
 
-    assert readme.index("## Quick start") < readme.index("## What it provides")
+    assert readme.index("## Quick start") < readme.index("## Use from Python")
     assert "uv tool install env-supermariobrosnes-turbo-emu" in readme
     assert "smb-turbo play --rom /absolute/path/to/SuperMarioBros.nes" in readme
     assert "discoverable SDL2 runtime" in readme
@@ -92,37 +95,17 @@ def test_readme_leads_with_a_supported_first_run_path():
     assert '"Operating System :: Microsoft :: Windows"' not in pyproject
 
 
-def test_readme_documents_turbo_advantages_beyond_speed():
+def test_readme_documents_turbo_scope_and_links_to_api():
     readme = (ROOT / "README.md").read_text()
-    why = readme.split("## What it provides", maxsplit=1)[1].split(
-        "\n## ", maxsplit=1
-    )[0]
-    comparison = readme.split("## Compared with Stable Retro", maxsplit=1)[1].split(
-        "\n## ", maxsplit=1
-    )[0]
-    why = " ".join(why.split())
-    comparison = " ".join(comparison.split())
-
     for term in (
-        "independent, seeded environments",
-        "native batched emulation and observation processing",
-        "saved states or live snapshots",
-        "Reset or restore selected environments without disturbing the others",
-        "actions, observations, and game signals",
-        "[API.md](https://github.com/tsilva/env-SuperMarioBrosNes-turbo-emu/blob/main/API.md)",
+        "batches emulation and image preprocessing",
+        "selective resets",
+        "emulator snapshots",
+        "one-player Super Mario Bros on mapper 0/NROM",
+        "image observations and separately accessible CPU RAM",
+        "https://github.com/tsilva/env-SuperMarioBrosNes-turbo-emu/blob/main/API.md",
     ):
-        assert term in why
-
-    for term in (
-        "https://stable-retro.farama.org/python/",
-        "not a drop-in Stable Retro replacement",
-        "multiplayer",
-        "RAM observations",
-        "BK2 movie recording",
-        "one-player",
-        "image observations",
-    ):
-        assert term in comparison
+        assert term in " ".join(readme.split())
 
 
 def test_api_info_table_matches_available_info_key_order():
@@ -196,9 +179,15 @@ def test_benchmark_docs_pin_the_recorded_harness_and_current_results():
     )
 
     assert "https://github.com/tsilva/env-SuperMarioBrosNes-turbo-emu/blob/main/BENCHMARKS.md" in readme
-    assert "v0.6.4 against Stable Retro v1.0.1" in readme
-    assert "published `0.3.0` mapper 0/NROM benchmark" not in readme
-    assert "media/benchmark-throughput.svg" not in readme
+    assert all(term in readme for term in ("v0.7.10", "19.39×", "13.07×"))
+    assert "media/mario-promo/mario-throughput-comparison.gif" in readme
+    assert "animation shows an earlier single-environment run" in readme
+    assert (ROOT / "media/mario-promo/mario-throughput-comparison.gif").is_file()
+    current = benchmarks.split("## Historical benchmark", maxsplit=1)[0]
+    assert "turbobench-cli==2.0.13" in current
+    assert "world1-v1 world1-maxpool-v1" in current
+    assert "--left env-supermariobrosnes-turbo-emu@0.7.10" in current
+    assert "--right stable-retro@1.0.1 --python 3.14" in current
     assert "https://pypi.org/project/turbobench-cli/1.0.1/" in benchmarks
     assert "https://pypi.org/project/turbobench-cli/1.0.2/" in benchmarks
     assert "turbobench-cli=2026-08-13T14:50:17Z" in benchmarks

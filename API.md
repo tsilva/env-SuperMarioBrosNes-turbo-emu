@@ -298,6 +298,9 @@ Debian/Ubuntu, use `sudo apt-get install libsdl2-2.0-0`; other distributions
 provide their own packages. See [SDL2 installation](https://wiki.libsdl.org/SDL2/Installation).
 A graphical desktop session is required; Python API rollouts do not need SDL2.
 
+Use the arrow keys or `A`/`D` to move, `X`/`J`/Space to jump,
+`Z`/`K`/Shift to run, and Escape to quit.
+
 If `smb-turbo` is not found after `uv tool install`, run `uv tool update-shell`
 and open a new terminal, or launch it with `uv tool run --from
 env-supermariobrosnes-turbo-emu smb-turbo play --rom /absolute/path/to/SuperMarioBros.nes`.
@@ -323,11 +326,21 @@ command prints the matching version-pinned playback command for its model.
 
 ## GradLab training
 
-The README pins the published `gradlab==0.2.4` tool, which requires Python 3.14
+These commands pin the published `gradlab==0.2.4` tool, which requires Python 3.14
 and installs its own `env-supermariobrosnes-turbo-emu==0.7.4`. Installing this
 package separately does not change that training environment.
 
-The README commands use `--no-wandb` to keep metrics and checkpoints local;
+Run either recipe with your local ROM.
+
+```bash
+# Short PPO demonstration
+uvx --python 3.14 gradlab@0.2.4 train SuperMarioBros-Nes-v0/Level1-1/turbo-demo --rom-path /absolute/path/to/SuperMarioBros.nes --no-wandb --set train.backend.config.device=auto
+
+# Go-Explore trajectory discovery capped at 20 million transitions
+uvx --python 3.14 gradlab@0.2.4 train SuperMarioBros-Nes-v0/Level1-1/go-explore-20m --rom-path /absolute/path/to/SuperMarioBros.nes --no-wandb
+```
+
+The commands use `--no-wandb` to keep metrics and checkpoints local;
 these recipes disable checkpoint evaluation. The PPO command uses
 `--set train.backend.config.device=auto` to select CUDA, MPS, or CPU as available.
 The output root is `~/.config/gradlab/runs`, or `$XDG_CONFIG_HOME/gradlab/runs` when set;
@@ -344,7 +357,7 @@ The PPO demo requests up to 98,304 transitions; Go-Explore requests up to
 20 million. Both honor their configured stopping conditions.
 Runtime depends on hardware, and neither recipe guarantees a level clear.
 For a finite integration check, append `--set train.timesteps=4096 --no-tui`
-to a README training command. This changes the recipe and verifies only a
+to either training command. This changes the recipe and verifies only a
 short training/export path, not the full recipe's result. Local training cannot
 establish GradLab Acceptance or Promotion.
 
