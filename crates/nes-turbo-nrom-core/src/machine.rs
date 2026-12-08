@@ -1842,9 +1842,9 @@ unsafe fn pool_palette_gray_avx512(first: &mut [u8], second: &[u8]) {
     let [red, green, blue] = PALETTE
         .each_ref()
         .map(|plane| unsafe { _mm512_loadu_si512(plane.as_ptr().cast()) });
-    let mut first_chunks = first.chunks_exact_mut(64);
-    let mut second_chunks = second.chunks_exact(64);
-    for (first, second) in first_chunks.by_ref().zip(second_chunks.by_ref()) {
+    let (first_chunks, first_tail) = first.as_chunks_mut::<64>();
+    let (second_chunks, second_tail) = second.as_chunks::<64>();
+    for (first, second) in first_chunks.iter_mut().zip(second_chunks) {
         // SAFETY: Both chunks and the output are 64 bytes. VPERMB selects with
         // the low six bits of each color, as does the scalar palette lookup.
         unsafe {
@@ -1876,11 +1876,7 @@ unsafe fn pool_palette_gray_avx512(first: &mut [u8], second: &[u8]) {
             _mm512_storeu_si512(first.as_mut_ptr().cast(), output);
         }
     }
-    for (color, &other) in first_chunks
-        .into_remainder()
-        .iter_mut()
-        .zip(second_chunks.remainder())
-    {
+    for (color, &other) in first_tail.iter_mut().zip(second_tail) {
         *color = max_pooled_palette_gray(*color, other);
     }
 }
