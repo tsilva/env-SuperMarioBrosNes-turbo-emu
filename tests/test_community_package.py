@@ -180,9 +180,10 @@ def test_benchmark_docs_pin_the_recorded_harness_and_current_results():
 
     assert "https://github.com/tsilva/env-SuperMarioBrosNes-turbo-emu/blob/main/BENCHMARKS.md" in readme
     assert all(term in readme for term in ("v0.7.10", "19.39×", "13.07×"))
-    assert "media/mario-promo/mario-throughput-comparison.gif" in readme
-    assert "animation shows an earlier single-environment run" in readme
-    assert (ROOT / "media/mario-promo/mario-throughput-comparison.gif").is_file()
+    demo = "media/mario-promo/mario-v0.7.10-vs-stable-retro.gif"
+    assert f"/main/{demo}" in readme
+    assert "17.99× speedup for one environment with max pooling off" in readme
+    assert (ROOT / demo).is_file()
     current = benchmarks.split("## Historical benchmark", maxsplit=1)[0]
     assert "turbobench-cli==2.0.13" in current
     assert "world1-v1 world1-maxpool-v1" in current
