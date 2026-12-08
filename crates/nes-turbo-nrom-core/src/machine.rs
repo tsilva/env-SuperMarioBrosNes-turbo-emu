@@ -1793,6 +1793,98 @@ pub fn max_pooled_palette_gray(first: u8, second: u8) -> u8 {
     NES_MAX_POOLED_GRAY_PALETTE[usize::from(first & 0x3f)][usize::from(second & 0x3f)]
 }
 
+pub fn try_pool_palette_gray_simd(first: &mut [u8], second: &[u8]) -> bool {
+    debug_assert_eq!(first.len(), second.len());
+    #[cfg(target_arch = "x86_64")]
+    if std::arch::is_x86_feature_detected!("avx512vbmi")
+        && std::arch::is_x86_feature_detected!("avx512bw")
+    {
+        // SAFETY: Runtime detection checked the instructions used by the kernel.
+        unsafe { pool_palette_gray_avx512(first, second) };
+        return true;
+    }
+    false
+}
+
+#[cfg(target_arch = "x86_64")]
+const fn nes_rgb_palette_planes() -> [[u8; 64]; 3] {
+    let mut planes = [[0; 64]; 3];
+    let mut color = 0;
+    while color < 64 {
+        planes[0][color] = NES_RGB_PALETTE[color][0];
+        planes[1][color] = NES_RGB_PALETTE[color][1];
+        planes[2][color] = NES_RGB_PALETTE[color][2];
+        color += 1;
+    }
+    planes
+}
+
+#[cfg(target_arch = "x86_64")]
+#[target_feature(enable = "avx512f,avx512bw,avx512vbmi")]
+unsafe fn pool_palette_gray_avx512(first: &mut [u8], second: &[u8]) {
+    use std::arch::x86_64::*;
+
+    #[target_feature(enable = "avx512f,avx512bw")]
+    fn gray(r: __m256i, g: __m256i, b: __m256i) -> __m256i {
+        let r = _mm512_mullo_epi16(_mm512_cvtepu8_epi16(r), _mm512_set1_epi16(77));
+        let g = _mm512_mullo_epi16(_mm512_cvtepu8_epi16(g), _mm512_set1_epi16(150));
+        let b = _mm512_mullo_epi16(_mm512_cvtepu8_epi16(b), _mm512_set1_epi16(29));
+        // The largest unsigned sum, including rounding, is 65,408.
+        let sum = _mm512_add_epi16(
+            _mm512_add_epi16(r, g),
+            _mm512_add_epi16(b, _mm512_set1_epi16(128)),
+        );
+        _mm512_cvtepi16_epi8(_mm512_srli_epi16::<8>(sum))
+    }
+
+    static PALETTE: [[u8; 64]; 3] = nes_rgb_palette_planes();
+    // SAFETY: Each plane contains 64 bytes.
+    let [red, green, blue] = PALETTE
+        .each_ref()
+        .map(|plane| unsafe { _mm512_loadu_si512(plane.as_ptr().cast()) });
+    let mut first_chunks = first.chunks_exact_mut(64);
+    let mut second_chunks = second.chunks_exact(64);
+    for (first, second) in first_chunks.by_ref().zip(second_chunks.by_ref()) {
+        // SAFETY: Both chunks and the output are 64 bytes. VPERMB selects with
+        // the low six bits of each color, as does the scalar palette lookup.
+        unsafe {
+            let a = _mm512_loadu_si512(first.as_ptr().cast());
+            let b = _mm512_loadu_si512(second.as_ptr().cast());
+            let r = _mm512_max_epu8(
+                _mm512_permutexvar_epi8(a, red),
+                _mm512_permutexvar_epi8(b, red),
+            );
+            let g = _mm512_max_epu8(
+                _mm512_permutexvar_epi8(a, green),
+                _mm512_permutexvar_epi8(b, green),
+            );
+            let b = _mm512_max_epu8(
+                _mm512_permutexvar_epi8(a, blue),
+                _mm512_permutexvar_epi8(b, blue),
+            );
+            let low = gray(
+                _mm512_castsi512_si256(r),
+                _mm512_castsi512_si256(g),
+                _mm512_castsi512_si256(b),
+            );
+            let high = gray(
+                _mm512_extracti64x4_epi64::<1>(r),
+                _mm512_extracti64x4_epi64::<1>(g),
+                _mm512_extracti64x4_epi64::<1>(b),
+            );
+            let output = _mm512_inserti64x4::<1>(_mm512_castsi256_si512(low), high);
+            _mm512_storeu_si512(first.as_mut_ptr().cast(), output);
+        }
+    }
+    for (color, &other) in first_chunks
+        .into_remainder()
+        .iter_mut()
+        .zip(second_chunks.remainder())
+    {
+        *color = max_pooled_palette_gray(*color, other);
+    }
+}
+
 const fn build_nes_max_pooled_gray_palette() -> [[u8; 64]; 64] {
     let mut table = [[0; 64]; 64];
     let mut first = 0;
@@ -4038,6 +4130,21 @@ mod tests {
 
     impl PpuTiming for TestPpuTiming {
         const SPRITE0_HIT_DOT: Option<usize> = None;
+    }
+
+    #[test]
+    fn simd_palette_pooling_matches_every_scalar_color_pair_with_a_tail() {
+        let pairs = 256 * 256 + 7;
+        let mut first: Vec<_> = (0..pairs).map(|pair| (pair / 256) as u8).collect();
+        let second: Vec<_> = (0..pairs).map(|pair| pair as u8).collect();
+        let reference: Vec<_> = first
+            .iter()
+            .zip(&second)
+            .map(|(&a, &b)| max_pooled_palette_gray(a, b))
+            .collect();
+        if try_pool_palette_gray_simd(&mut first, &second) {
+            assert_eq!(first, reference);
+        }
     }
 
     fn resize_default_area_reference(src: &[u8], dst: &mut [u8]) {

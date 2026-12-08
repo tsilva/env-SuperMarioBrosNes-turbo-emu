@@ -3,7 +3,7 @@ use crate::emulator::{
     NesEmulator, StateLoadError, RGB_CHANNELS, VISIBLE_FRAME_HEIGHT, VISIBLE_FRAME_WIDTH,
 };
 use crate::profiler::Profiler;
-use nes_turbo_nrom_core::{max_pooled_palette_gray, Ppu};
+use nes_turbo_nrom_core::{max_pooled_palette_gray, try_pool_palette_gray_simd, Ppu};
 use rayon::prelude::*;
 use smb_turbo_driver::{decode_extra_info, selected_extra_info_width};
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
@@ -1593,14 +1593,19 @@ fn write_maxpooled_rgb_frame_to_last_stack_slot(
     }
     if config.uses_default_gray_mask_top_area_resize() {
         let top_len = DEFAULT_MASK_CROP_TOP * VISIBLE_FRAME_WIDTH;
-        for pixel in top_len..frame_a.len() {
-            let color = frame_a[pixel];
-            let second = if recent_count == 1 {
-                color
-            } else {
-                frame_b[pixel]
-            };
-            frame_a[pixel] = max_pooled_palette_gray(color, second);
+        let end = frame_a.len();
+        if recent_count == 1
+            || !try_pool_palette_gray_simd(&mut frame_a[top_len..end], &frame_b[top_len..end])
+        {
+            for pixel in top_len..end {
+                let color = frame_a[pixel];
+                let second = if recent_count == 1 {
+                    color
+                } else {
+                    frame_b[pixel]
+                };
+                frame_a[pixel] = max_pooled_palette_gray(color, second);
+            }
         }
         resize_full_gray_area_mask_top_32(frame_a, dst, config.crop_fill);
         return;
