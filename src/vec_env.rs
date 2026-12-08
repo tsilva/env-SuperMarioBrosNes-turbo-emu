@@ -1261,13 +1261,10 @@ fn step_pooled_frames(
     config: VecEnvConfig,
     env: &mut NesEmulator,
     controller_state: u8,
-    mut frames: [&mut [u8]; 2],
+    frames: [&mut [u8]; 2],
     mut profiler: Option<&mut Profiler>,
 ) -> (f32, bool, usize) {
-    let joint_palette = config.uses_default_gray_mask_top_area_resize();
-    let first_needed = config
-        .frame_skip
-        .saturating_sub(if joint_palette { 1 } else { 2 });
+    let first_needed = config.frame_skip.saturating_sub(2);
     let mut previous = None;
     let mut reward = 0.0;
     for index in 0..config.frame_skip {
@@ -1277,26 +1274,9 @@ fn step_pooled_frames(
         };
         let done = env.is_done();
         if !done && index < first_needed {
-            // The final pair or an early game over may need this frame.
+            // An early game over on the next frame may still need this frame.
             previous = Some(env.ppu.clone());
             continue;
-        }
-
-        if let Some(ppu) = previous.as_ref().filter(|_| joint_palette) {
-            let start = profiler.as_ref().map(|_| Instant::now());
-            if index & 1 == 0 {
-                frames.swap(0, 1);
-            }
-            let [first, second] = frames;
-            let top_len = DEFAULT_MASK_CROP_TOP * VISIBLE_FRAME_WIDTH;
-            ppu.write_default_palette_frame_pair(
-                &env.ppu,
-                [&mut first[top_len..], &mut second[top_len..]],
-            );
-            if let (Some(profiler), Some(start)) = (&mut profiler, start) {
-                profiler.record_render(start.elapsed());
-            }
-            return (reward, done, index + 1);
         }
 
         if done {
@@ -2447,52 +2427,33 @@ mod tests {
             chr_rom: vec![0; 8192],
             vertical_mirroring: true,
         };
-        let palette_config = VecEnvConfig {
-            grayscale: true,
-            crop_top: DEFAULT_MASK_CROP_TOP,
-            crop_bottom: 0,
-            crop_right: 0,
-            crop_mode: CropMode::Mask,
-            resize_width: DEFAULT_AREA_DST_WIDTH,
-            resize_height: DEFAULT_AREA_DST_HEIGHT,
-            resize_algorithm: ResizeAlgorithm::Area,
-            ..config
-        };
-        assert!(palette_config.uses_default_gray_mask_top_area_resize());
-        for config in [config, palette_config] {
-            let source_len = pooled_source_frame_len(config);
-            for terminal_frame in 1..=5 {
-                let mut env = NesEmulator::new_with_options(cartridge.clone(), ());
-                env.ram[0x075a] = terminal_frame - 1;
-                let mut reference = env.clone();
-                let mut expected = [vec![0; source_len], vec![0; source_len]];
-                let frames = usize::from(terminal_frame).min(config.frame_skip);
-                for index in 0..frames {
-                    reference.step_frame(0);
-                    assert_eq!(
-                        reference.is_done(),
-                        index + 1 == usize::from(terminal_frame)
-                    );
-                    write_pooled_source_frame(
-                        config,
-                        &reference.ppu,
-                        &mut expected[index & 1],
-                        &mut None,
-                    );
-                }
-                if frames >= 2 {
-                    assert_ne!(expected[0], expected[1]);
-                }
-
-                let mut first = vec![0; source_len];
-                let mut second = vec![0; source_len];
-                let (_, done, count) =
-                    step_pooled_frames(config, &mut env, 0, [&mut first, &mut second], None);
-                assert_eq!(count, frames);
-                assert_eq!(done, reference.is_done());
-                assert_eq!(env.ram, reference.ram);
-                assert_eq!([first, second], expected);
+        let source_len = rgb_source_frame_len(config);
+        for terminal_frame in 1..=5 {
+            let mut env = NesEmulator::new_with_options(cartridge.clone(), ());
+            env.ram[0x075a] = terminal_frame - 1;
+            let mut reference = env.clone();
+            let mut expected = [vec![0; source_len], vec![0; source_len]];
+            let frames = usize::from(terminal_frame).min(config.frame_skip);
+            for index in 0..frames {
+                reference.step_frame(0);
+                assert_eq!(
+                    reference.is_done(),
+                    index + 1 == usize::from(terminal_frame)
+                );
+                write_rgb_source_frame(config, &reference.ppu, &mut expected[index & 1]);
             }
+            if frames >= 2 {
+                assert_ne!(expected[0], expected[1]);
+            }
+
+            let mut first = vec![0; source_len];
+            let mut second = vec![0; source_len];
+            let (_, done, count) =
+                step_pooled_frames(config, &mut env, 0, [&mut first, &mut second], None);
+            assert_eq!(count, frames);
+            assert_eq!(done, reference.is_done());
+            assert_eq!(env.ram, reference.ram);
+            assert_eq!([first, second], expected);
         }
     }
 
