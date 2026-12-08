@@ -1071,7 +1071,83 @@ impl Ppu {
         );
     }
 
+    pub fn write_default_palette_frame_pair(&self, later: &Self, [first, second]: [&mut [u8]; 2]) {
+        const MAX_SHARED_SCROLL: usize = 8;
+        const TOP: usize = VISIBLE_FRAME_TOP + DEFAULT_GRAY_CROP_TOP;
+        const LEFT: usize = VISIBLE_FRAME_LEFT;
+        const WIDTH: usize = VISIBLE_FRAME_WIDTH;
+        const HEIGHT: usize = DEFAULT_GRAY_CROP_HEIGHT;
+
+        self.write_background_frame_region::<true>(first, TOP, LEFT, WIDTH, HEIGHT);
+
+        // The cropped playfield has a single scroll origin and wraps after two nametables.
+        let shift = (i32::from(later.render_scroll_x_px()) - i32::from(self.render_scroll_x_px())
+            + 256)
+            .rem_euclid(512)
+            - 256;
+        let edge_width = shift.unsigned_abs() as usize;
+        if edge_width <= MAX_SHARED_SCROLL
+            && self.scroll_y_px == later.scroll_y_px
+            && (self.ctrl ^ later.ctrl) & 0x10 == 0
+            && (self.mask ^ later.mask) & 0x08 == 0
+            && self.vertical_mirroring == later.vertical_mirroring
+            && self.palette[..16] == later.palette[..16]
+            && self.vram == later.vram
+            && self.chr_rom == later.chr_rom
+        {
+            if edge_width == 0 {
+                second.copy_from_slice(first);
+            } else {
+                let shared_width = WIDTH - edge_width;
+                let (source_start, target_start, edge_start) = if shift > 0 {
+                    (edge_width, 0, shared_width)
+                } else {
+                    (0, edge_width, 0)
+                };
+                let mut edge = [0; MAX_SHARED_SCROLL * HEIGHT];
+                let edge = &mut edge[..edge_width * HEIGHT];
+                later.write_background_frame_region::<true>(
+                    edge,
+                    TOP,
+                    LEFT + edge_start,
+                    edge_width,
+                    HEIGHT,
+                );
+                for ((before, after), exposed) in first
+                    .as_chunks::<WIDTH>()
+                    .0
+                    .iter()
+                    .zip(second.as_chunks_mut::<WIDTH>().0)
+                    .zip(edge.chunks_exact(edge_width))
+                {
+                    after[target_start..target_start + shared_width]
+                        .copy_from_slice(&before[source_start..source_start + shared_width]);
+                    after[edge_start..edge_start + edge_width].copy_from_slice(exposed);
+                }
+            }
+        } else {
+            later.write_background_frame_region::<true>(second, TOP, LEFT, WIDTH, HEIGHT);
+        }
+
+        self.draw_sprites_frame_region::<true>(first, TOP, LEFT, WIDTH, HEIGHT);
+        later.draw_sprites_frame_region::<true>(second, TOP, LEFT, WIDTH, HEIGHT);
+    }
+
     fn write_frame_region<const PALETTE_INDEX: bool>(
+        &self,
+        dst: &mut [u8],
+        crop_top: usize,
+        crop_left: usize,
+        width: usize,
+        height: usize,
+    ) {
+        self.write_background_frame_region::<PALETTE_INDEX>(
+            dst, crop_top, crop_left, width, height,
+        );
+        self.draw_sprites_frame_region::<PALETTE_INDEX>(dst, crop_top, crop_left, width, height);
+    }
+
+    fn write_background_frame_region<const PALETTE_INDEX: bool>(
         &self,
         dst: &mut [u8],
         crop_top: usize,
@@ -1171,7 +1247,6 @@ impl Ppu {
                 }
             }
         }
-        self.draw_sprites_frame_region::<PALETTE_INDEX>(dst, crop_top, crop_left, width, height);
     }
 
     #[inline]
@@ -4095,6 +4170,39 @@ mod tests {
         set_sprite(&mut ppu, 1, 74, 7, 0x22, 44);
         set_sprite(&mut ppu, 2, 190, 9, 0xc3, 250);
         ppu
+    }
+
+    #[test]
+    fn palette_pair_matches_two_draws_for_shared_and_changed_backgrounds() {
+        let pixels = VISIBLE_FRAME_WIDTH * DEFAULT_GRAY_CROP_HEIGHT;
+        let mut first = make_test_ppu();
+        let mut second = first.clone();
+        set_sprite(&mut second, 0, 73, 5, 0x21, 43);
+        for (i, (earlier_x, later_x)) in
+            [(37, 37), (37, 41), (37, 34), (511, 1), (37, 52), (37, 37)]
+                .into_iter()
+                .enumerate()
+        {
+            first.set_scroll_override_x(Some(earlier_x));
+            second.set_scroll_override_x(Some(later_x));
+            if i == 5 {
+                second.palette[1] ^= 0x01;
+                second.vram[0x052a] ^= 0x80;
+            }
+            let mut expected = [vec![0; pixels], vec![0; pixels]];
+            for (ppu, dst) in [&first, &second].into_iter().zip(&mut expected) {
+                ppu.write_visible_palette_frame_region(
+                    dst,
+                    DEFAULT_GRAY_CROP_TOP,
+                    0,
+                    VISIBLE_FRAME_WIDTH,
+                    DEFAULT_GRAY_CROP_HEIGHT,
+                );
+            }
+            let [mut a, mut b] = [vec![0; pixels], vec![0; pixels]];
+            first.write_default_palette_frame_pair(&second, [&mut a, &mut b]);
+            assert_eq!([a, b], expected);
+        }
     }
 
     #[test]
