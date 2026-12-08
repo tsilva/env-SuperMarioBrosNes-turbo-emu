@@ -2763,6 +2763,10 @@ impl<T: PpuTiming> NromCore<T> {
         self.cpu_step_decoded(opcode)
     }
 
+    #[cfg_attr(
+        all(target_os = "linux", target_arch = "x86_64"),
+        link_section = ".text.mario_cpu_decode"
+    )]
     pub(crate) fn cpu_step_decoded(&mut self, opcode: u8) -> u16 {
         let mut cycles = match opcode {
             0x00 => {
@@ -3923,6 +3927,10 @@ impl<G: NromGame> NromMachine<G> {
     }
 
     #[allow(clippy::collapsible_match)]
+    #[cfg_attr(
+        all(target_os = "linux", target_arch = "x86_64"),
+        link_section = ".text.mario_frame_loop"
+    )]
     fn run_frame(&mut self, buttons: u8) {
         self.core.controller_state = buttons;
         let mut budget = FrameBudget::default();
