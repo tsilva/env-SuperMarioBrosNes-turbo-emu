@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 def _benchmark_release_module():
     path = (
         ROOT
-        / ".codex"
+        / ".agents"
         / "skills"
         / "mario-emu_benchmark-latest-release"
         / "scripts"

@@ -45,7 +45,7 @@ upload a diagnostic run.
 From the env-SuperMarioBrosNes-turbo-emu repository root, resolve the public release:
 
 ```bash
-python3 .codex/skills/mario-emu_benchmark-latest-release/scripts/benchmark_release.py \
+python3 .agents/skills/mario-emu_benchmark-latest-release/scripts/benchmark_release.py \
   latest --require-eligible
 ```
 
@@ -164,7 +164,7 @@ if [ "$PARENT" != absent ]; then
     --repository "$DATASET" --project "$PROJECT" > "$WORK/current-index.json"
   index_args=(--existing-index "$PWD/$WORK/current-index.json")
 fi
-python3 .codex/skills/mario-emu_benchmark-latest-release/scripts/benchmark_release.py \
+python3 .agents/skills/mario-emu_benchmark-latest-release/scripts/benchmark_release.py \
   stage --bundle "$BUNDLE" --version "$VERSION" --output "$PWD/$WORK/stage" \
   --turbobench-command 'uvx --from turbobench-cli==2.0.13 turbobench' \
   "${index_args[@]}"
@@ -197,7 +197,7 @@ exact published bytes anonymously, then run the benchmark's own verifier.
 ```bash
 "${benchmark_helper[@]}" download-back --plan "$PWD/$WORK/plan.json" \
   --receipt "$PWD/$WORK/receipt.json" --repository "$DATASET" --destination "$DOWNLOADED"
-python3 .codex/skills/mario-emu_benchmark-latest-release/scripts/benchmark_release.py \
+python3 .agents/skills/mario-emu_benchmark-latest-release/scripts/benchmark_release.py \
   verify-snapshot --root "$DOWNLOADED" --version "$VERSION" \
   --turbobench-command 'uvx --from turbobench-cli==2.0.13 turbobench'
 ```

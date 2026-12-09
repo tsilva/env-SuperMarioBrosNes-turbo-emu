@@ -6,7 +6,7 @@ description: Launch and monitor an env-supermariobrosnes-turbo-emu PyPI release.
 # Build Release
 
 Read and apply the shared `$private-skills_release-workflow` skill at
-`/Users/tsilva/.codex/skills/private-skills/private-skills_release-workflow/SKILL.md` before execution.
+`/Users/tsilva/.agents/skills/private-skills_release-workflow/SKILL.md` before execution.
 It owns common preflight, publication safeguards, `$private-skills_push` integration,
 workflow monitoring, verification, and reporting. The rules below are this
 project's adapter; they retain its invocation default and required gates.
@@ -146,7 +146,7 @@ Require the macOS arm64 and Linux x86_64 wheels plus one source distribution.
 Allow 30 attempts at 20-second intervals for PyPI visibility, with a
 20-second request timeout; report unresolved visibility before any bounded retry.
 
-Keep `.codex/skills/mario-emu_build-release/scripts/release_build.py` as the workflow's
+Keep `.agents/skills/mario-emu_build-release/scripts/release_build.py` as the workflow's
 release helper and for narrow diagnostics. Use it directly only when inspecting
 versions, PyPI presence, or workflow build failures; do not re-create the
 release locally unless the user asks for manual recovery.

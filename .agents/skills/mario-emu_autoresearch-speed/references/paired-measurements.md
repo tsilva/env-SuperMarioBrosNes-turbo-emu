@@ -40,7 +40,7 @@ In the pinned TurboBench Python environment, call `turbobench.stats.paired_stati
 1. When release staging is authorized, prepare the final version metadata, check the locks, and commit without creating a tag. Follow the [build-release skill](../../mario-emu_build-release/SKILL.md) for publication. The existing release workflow validates commits on remote `main`. Once the intended commit is there, dispatch validation only.
 
    ```sh
-   python3 .codex/skills/mario-emu_build-release/scripts/release_build.py bump-version --to "$VERSION" --write
+   python3 .agents/skills/mario-emu_build-release/scripts/release_build.py bump-version --to "$VERSION" --write
    UV_CONFIG_FILE="$PWD/uv-tool.toml" uv lock --check
    cargo metadata --locked --no-deps >/dev/null
    # Commit the staged release metadata and sync the authorized candidate to main.
