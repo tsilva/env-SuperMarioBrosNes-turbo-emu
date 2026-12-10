@@ -191,9 +191,8 @@ def test_benchmark_docs_pin_the_recorded_harness_and_current_results():
     assert "--right stable-retro@1.0.1 --python 3.14" in current
     assert "https://pypi.org/project/turbobench-cli/1.0.1/" in benchmarks
     assert "https://pypi.org/project/turbobench-cli/1.0.2/" in benchmarks
-    assert "turbobench-cli=2026-08-13T14:50:17Z" in benchmarks
     assert "turbobench-cli==1.0.1" in benchmarks
-    assert "turbobench-cli=2026-08-13T15:41:56Z" in benchmarks
+    assert "--exclude-newer-package" not in benchmarks
     assert "turbobench-cli==1.0.2" in benchmarks
     assert tag_url in benchmarks
     assert bundle_url in benchmarks
