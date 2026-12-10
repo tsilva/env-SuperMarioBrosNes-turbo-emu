@@ -64,6 +64,15 @@ make parity-release \
 Never commit or attach ROMs. Report only the canonical ROM SHA-256 documented
 in the README, and keep provenance receipts outside the repository.
 
+CI fails if any tracked file, built distribution, or uploaded evidence contains
+ROM content, even renamed, header-less, or inside an archive. Run the same
+check locally before pushing or publishing:
+
+```bash
+python scripts/check_no_rom_content.py --git-tracked .
+python scripts/check_no_rom_content.py /path/to/evidence
+```
+
 ## Pull requests
 
 - Open an issue first for public API, scope, saved-state, determinism, or

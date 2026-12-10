@@ -89,7 +89,11 @@ def test_readme_leads_with_a_supported_first_run_path():
 
     assert readme.index("## Quick start") < readme.index("## Use from Python")
     assert "uv tool install env-supermariobrosnes-turbo-emu" in readme
-    assert "smb-turbo play --rom /absolute/path/to/SuperMarioBros.nes" in readme
+    quick_start = readme.split("## Quick start", maxsplit=1)[1].split(
+        "## Use from Python", maxsplit=1
+    )[0]
+    assert quick_start.index("smb-turbo import") < quick_start.index("smb-turbo play")
+    assert "--rom" not in quick_start
     assert "discoverable SDL2 runtime" in readme
     assert "Windows PowerShell" not in readme
     assert '"Operating System :: Microsoft :: Windows"' not in pyproject

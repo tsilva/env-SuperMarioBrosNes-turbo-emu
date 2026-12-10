@@ -331,6 +331,9 @@ jobs:
             --rom "$TURBOBENCH_ASSET_ROOT/SuperMarioBros-Nes-v0/rom.nes" \
             --evidence feature-smoke/research-info-smoke.json
 
+      - name: Check feature smoke evidence for ROM content
+        run: python scripts/check_no_rom_content.py feature-smoke
+
       - name: Upload feature smoke evidence
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -350,6 +353,9 @@ jobs:
           fi
           make parity-release PARITY_WHEEL="${wheels[0]}" \
             PARITY_OUTPUT=parity-receipt PARITY_PYTHON=3.11
+
+      - name: Check parity receipt for ROM content
+        run: python scripts/check_no_rom_content.py parity-receipt
 
       - name: Upload parity receipt
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

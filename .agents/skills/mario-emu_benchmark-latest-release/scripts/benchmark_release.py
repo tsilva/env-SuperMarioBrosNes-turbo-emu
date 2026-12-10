@@ -554,6 +554,12 @@ def stage(args: argparse.Namespace) -> dict[str, Any]:
         raise ValueError("archived bundle ID changed during staging")
     _write_json(output / "benchmark-index.json", index)
     (output / "README.md").write_text(_render_card(index), encoding="utf-8")
+    rom_findings = _rom_content_findings(output)
+    if rom_findings:
+        raise ValueError(
+            "staged benchmark evidence contains ROM content and must not be published: "
+            + "; ".join(rom_findings)
+        )
     return {
         "output": str(output),
         "repo_id": repo_id,
@@ -563,6 +569,17 @@ def stage(args: argparse.Namespace) -> dict[str, Any]:
         "artifact_count": verified["artifact_count"],
         "archive": archive,
     }
+
+
+def _rom_content_findings(root: Path) -> list[str]:
+    import importlib.util
+
+    script = Path(__file__).resolve().parents[4] / "scripts" / "check_no_rom_content.py"
+    spec = importlib.util.spec_from_file_location("check_no_rom_content", script)
+    module = importlib.util.module_from_spec(spec)
+    assert spec.loader is not None
+    spec.loader.exec_module(module)
+    return [str(finding) for finding in module.scan_paths([root])]
 
 
 def verify_snapshot(args: argparse.Namespace) -> dict[str, Any]:

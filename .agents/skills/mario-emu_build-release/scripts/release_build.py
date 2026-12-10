@@ -566,6 +566,18 @@ def build_platform(args: argparse.Namespace) -> None:
     )
 
 
+def rom_content_findings(artifact: Path) -> list[str]:
+    """Return content-based ROM findings for a built distribution."""
+    import importlib.util
+
+    script = REPO_ROOT / "scripts" / "check_no_rom_content.py"
+    spec = importlib.util.spec_from_file_location("check_no_rom_content", script)
+    module = importlib.util.module_from_spec(spec)
+    assert spec.loader is not None
+    spec.loader.exec_module(module)
+    return [str(finding) for finding in module.scan_bytes(artifact.read_bytes(), artifact.name)]
+
+
 def wheel_names(wheel: Path) -> list[str]:
     with zipfile.ZipFile(wheel) as zf:
         return zf.namelist()
@@ -580,6 +592,7 @@ def audit_wheel(wheel: Path, version: str) -> dict[str, object]:
     ]
     metadata_entries = [name for name in names if name.endswith(".dist-info/METADATA")]
     rom_payloads = [name for name in names if Path(name).suffix.lower() in ROM_SUFFIXES]
+    rom_content = rom_content_findings(wheel)
     pycache_entries = [name for name in names if "__pycache__" in Path(name).parts or name.endswith(".pyc")]
     license_entries = [name for name in names if name.endswith("/LICENSE")]
     notice_entries = [name for name in names if name.endswith("/NOTICE.md")]
@@ -615,6 +628,7 @@ def audit_wheel(wheel: Path, version: str) -> dict[str, object]:
         "has_notice": bool(notice_entries),
         "has_py_typed": f"{IMPORT_NAME}/py.typed" in names,
         "no_rom_payloads": not rom_payloads,
+        "no_rom_content": not rom_content,
         "no_pycache": not pycache_entries,
     }
     return {
@@ -625,6 +639,7 @@ def audit_wheel(wheel: Path, version: str) -> dict[str, object]:
         "notice_entries": notice_entries,
         "entry_point_entries": entry_point_entries,
         "rom_payloads": rom_payloads,
+        "rom_content": rom_content,
         "pycache_entries": pycache_entries,
         "checks": checks,
     }
@@ -694,6 +709,7 @@ def audit_sdist(args: argparse.Namespace) -> None:
     with tarfile.open(sdist, "r:gz") as archive:
         names = archive.getnames()
     rom_payloads = [name for name in names if Path(name).suffix.lower() in ROM_SUFFIXES]
+    rom_content = rom_content_findings(sdist)
     checks = {
         "version_in_filename": version in sdist.name,
         "has_pyproject": any(name.endswith("/pyproject.toml") for name in names),
@@ -703,8 +719,14 @@ def audit_sdist(args: argparse.Namespace) -> None:
         "has_py_typed": any(name.endswith(f"/{IMPORT_NAME}/py.typed") for name in names),
         "has_packaged_states": any(name.endswith(".state") for name in names),
         "no_rom_payloads": not rom_payloads,
+        "no_rom_content": not rom_content,
     }
-    result = {"sdist": str(sdist), "rom_payloads": rom_payloads, "checks": checks}
+    result = {
+        "sdist": str(sdist),
+        "rom_payloads": rom_payloads,
+        "rom_content": rom_content,
+        "checks": checks,
+    }
     print(json.dumps(result, indent=2))
     failed = [key for key, value in checks.items() if not value]
     if failed:

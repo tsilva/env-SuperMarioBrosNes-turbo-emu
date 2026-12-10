@@ -32,20 +32,35 @@ measured 17.99× speedup for one environment with max pooling off.*
 ## Quick start
 
 Prebuilt wheels support Python 3.9 or newer on Apple-silicon macOS 14 or newer
-and x86-64 Linux with glibc 2.28 or newer. Install with [uv](https://docs.astral.sh/uv/)
-and supply your own ROM.
+and x86-64 Linux with glibc 2.28 or newer. Install with [uv](https://docs.astral.sh/uv/).
+
+**No ROM is included.** Super Mario Bros. is not public domain, so you must
+obtain your own copy. The supported ROM is identified by its SHA-256:
+
+| ROM | SHA-256 |
+| --- | --- |
+| Super Mario Bros. (World), iNES | `f61548fdf1670cffefcc4f0b7bdcdd9eaba0c226e3b74f8666071496988248de` |
 
 ```bash
 uv tool install env-supermariobrosnes-turbo-emu
-smb-turbo play --rom /absolute/path/to/SuperMarioBros.nes
+smb-turbo import /path/to/your/roms
+smb-turbo play
 ```
 
+`smb-turbo import` searches the given files, folders, and ZIP archives for a
+file with that hash and copies it into your local installation, so later
+commands find it without a path. Nothing is uploaded or shared.
 Level 1-1 opens in a window. The player requires a discoverable SDL2 runtime.
 [SDL2 setup and controls](https://github.com/tsilva/env-SuperMarioBrosNes-turbo-emu/blob/main/API.md#playback).
 
 ## Use from Python
 
-Add the package to your project with `uv add env-supermariobrosnes-turbo-emu`.
+Add the package to your project and import the ROM into that environment once.
+
+```bash
+uv add env-supermariobrosnes-turbo-emu
+uv run smb-turbo import /path/to/your/roms
+```
 
 ```python
 import gymnasium as gym
@@ -55,7 +70,6 @@ from env_supermariobrosnes_turbo_emu import Actions, action_batch
 env = gym.make_vec(
     "env_supermariobrosnes_turbo_emu:SuperMarioBrosTurbo-v0",
     state="Level1-1",
-    rom_path="/absolute/path/to/SuperMarioBros.nes",
     num_envs=16,
     use_restricted_actions=Actions.ALL,
 )
@@ -72,6 +86,9 @@ finally:
 For libraries and tutorials that expect one environment, `gym.make` on the same
 ID returns a standard `gymnasium.Env` that passes `check_env`.
 [Single-environment details](https://github.com/tsilva/env-SuperMarioBrosNes-turbo-emu/blob/main/API.md#single-environment).
+Pass `rom_path=` to use a ROM file directly, or see
+[ROM setup](https://github.com/tsilva/env-SuperMarioBrosNes-turbo-emu/blob/main/API.md#rom-setup)
+to share one imported ROM across environments.
 
 Turbo supports one-player Super Mario Bros on mapper 0/NROM, with image
 observations and separately accessible CPU RAM.

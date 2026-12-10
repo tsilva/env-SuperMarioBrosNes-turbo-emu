@@ -43,6 +43,31 @@ Releases up to 0.7.11 used the ID `EnvSuperMarioBrosNesTurboEmu-v0`. That ID
 still builds the same environments for both `gym.make` and `gym.make_vec` but
 emits a `DeprecationWarning` and will be removed in a future release.
 
+## ROM setup
+
+The project never distributes a ROM; users supply their own copy, identified
+only by its hash. `smb-turbo import [PATHS...]` (or
+`python -m env_supermariobrosnes_turbo_emu.import`) searches ROM files,
+folders, and ZIP archives, nested ones included, for the supported ROM with
+SHA-256 `f61548fdf1670cffefcc4f0b7bdcdd9eaba0c226e3b74f8666071496988248de`.
+Without paths it searches the current folder. It copies the match to
+`stable/SuperMarioBros-Nes-v0/rom.nes` under the data root.
+
+The data root is `RETRO_DATA_PATH` when set; otherwise it is the `data` folder
+of the installed package, so each Python environment needs its own import. To
+share one copy, set `RETRO_DATA_PATH` to a folder of your choice for both the
+import and later runs:
+
+```bash
+export RETRO_DATA_PATH="$HOME/.local/share/retro-data"
+smb-turbo import /path/to/your/roms
+```
+
+Environments and `smb-turbo play` find the imported ROM automatically. When
+nothing is imported there, they also use a ROM imported into an installed
+Stable Retro. An explicit `rom_path=` argument or `smb-turbo play --rom PATH`
+takes precedence over both.
+
 ## Single environment
 
 `gym.make` on the same ID returns `EnvSuperMarioBrosNesTurboEmu`, a standard
@@ -53,10 +78,7 @@ throughput.
 ```python
 import gymnasium as gym
 
-env = gym.make(
-    "env_supermariobrosnes_turbo_emu:SuperMarioBrosTurbo-v0",
-    rom_path="/absolute/path/to/SuperMarioBros.nes",
-)
+env = gym.make("env_supermariobrosnes_turbo_emu:SuperMarioBrosTurbo-v0")
 observation, info = env.reset(seed=123)
 observation, reward, terminated, truncated, info = env.step(env.action_space.sample())
 env.close()
@@ -343,7 +365,7 @@ Use the arrow keys or `A`/`D` to move, `X`/`J`/Space to jump,
 
 If `smb-turbo` is not found after `uv tool install`, run `uv tool update-shell`
 and open a new terminal, or launch it with `uv tool run --from
-env-supermariobrosnes-turbo-emu smb-turbo play --rom /absolute/path/to/SuperMarioBros.nes`.
+env-supermariobrosnes-turbo-emu smb-turbo play`.
 
 `smb-turbo play` without a state starts from `Level1-1`; pass an exact state
 identifier to start elsewhere. Packaged identifiers include canonical names
