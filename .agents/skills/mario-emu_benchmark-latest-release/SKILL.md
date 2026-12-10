@@ -30,6 +30,9 @@ after every gate passes.
 - HF dataset: `tsilva/env-supermariobrosnes-turbo-emu-benchmarks`.
 - Publication: exact PyPI artifacts only, no checkout, ROM, gameplay media,
   local paths, secrets, diagnostic bundles, or inconclusive/invalid claims.
+- Publish the full TurboBench bundle as a lossless `evidence.tar.gz` with
+  the readable report and chart alongside it. Verify the archive after
+  unpacking and retain the original bundle ID.
 - History: add one immutable `v<VERSION>` HF tag per package version; never
   delete or replace an existing version with a different bundle ID.
 
@@ -171,7 +174,8 @@ python3 .agents/skills/mario-emu_benchmark-latest-release/scripts/benchmark_rele
 ```
 
 Stop if the parent, index, or staging command fails. The staging helper
-re-verifies the bundle and produces the benchmark index and README. Record the
+packs the full bundle, re-verifies it after extraction, and stages the readable
+report, chart, benchmark index, and README. Record the
 plan's SHA-256 as `PLAN_SHA256` and preserve the staged bytes.
 
 ## 4. Upload, tag, and verify remotely
@@ -182,6 +186,15 @@ gateway admits one commit against the verified parent and one immutable
 version tag for the acknowledged commit. A stale parent or conflicting tag
 requires review before any further attempt.
 
+For this dataset, pin the signed LFS storage host
+`hf-hub-lfs-us-east-1.s3-accelerate.amazonaws.com` in the scoped gateway.
+Bind [hf_lfs_gateway.py](scripts/hf_lfs_gateway.py) as `hf-lfs-adapter` in the
+reviewed Runbox runtime files. Start the existing sidecar with
+`{broker-python} -I -S -B {hf-lfs-adapter} {hf-broker} hf-gateway` followed by
+its existing scoped arguments. The adapter discards the authorization header
+echoed by the Hub in the verification action. The pinned gateway still checks
+the signed storage destination, file hashes, and exact Hub verification route.
+
 ```bash
 runbox --profile mario-benchmark-publish check
 runbox --profile mario-benchmark-publish run -- mario-benchmark-publish \
@@ -190,7 +203,8 @@ runbox --profile mario-benchmark-publish run -- mario-benchmark-publish \
 ```
 
 Select a new empty absolute `DOWNLOADED` directory. Verify the same tag and
-exact published bytes anonymously, then run the benchmark's own verifier.
+exact published bytes anonymously. The project helper extracts the archive
+in a temporary directory and runs the benchmark's own verifier.
 
 ```bash
 "${benchmark_helper[@]}" download-back --plan "$PWD/$WORK/plan.json" \

@@ -59,19 +59,19 @@ def noop(num_envs: int) -> np.ndarray:
     return np.zeros((num_envs, len(NES_BUTTONS)), dtype=np.uint8)
 
 
-def test_generic_gymnasium_registration_is_vector_only_and_idempotent(
+def test_generic_gymnasium_registration_is_idempotent(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     spec = gym.spec(smb_turbo.GYMNASIUM_ENV_ID)
-    assert spec.entry_point is None
+    assert spec.entry_point == (
+        "env_supermariobrosnes_turbo_emu:EnvSuperMarioBrosNesTurboEmu"
+    )
     assert spec.vector_entry_point == (
         "env_supermariobrosnes_turbo_emu:_make_gymnasium_vec_env"
     )
     assert spec.kwargs == {}
     smb_turbo._register_gymnasium_env()
 
-    with pytest.raises(gym.error.Error, match="entry_point is not specified"):
-        gym.make(smb_turbo.GYMNASIUM_ENV_ID, game="SuperMarioBros-Nes-v0")
     with pytest.raises(TypeError, match="game"):
         gym.make_vec(smb_turbo.GYMNASIUM_ENV_ID, num_envs=1)
 
@@ -80,7 +80,7 @@ def test_generic_gymnasium_registration_is_vector_only_and_idempotent(
         smb_turbo.GYMNASIUM_ENV_ID,
         EnvSpec(
             id=smb_turbo.GYMNASIUM_ENV_ID,
-            entry_point=None,
+            entry_point="env_supermariobrosnes_turbo_emu:EnvSuperMarioBrosNesTurboEmu",
             vector_entry_point="tests:conflicting_factory",
         ),
     )

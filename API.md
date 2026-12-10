@@ -32,11 +32,46 @@ The environment conforms to Gymnasium's vector reset and step returns. Autoreset
 is permanently disabled: stepping a terminal lane again is an error until that
 lane is explicitly reset through `options["reset_mask"]`.
 
-Construct it through the vector-only Gymnasium factory with
+Construct it through the Gymnasium vector factory with
 `gym.make_vec("env_supermariobrosnes_turbo_emu:EnvSuperMarioBrosNesTurboEmu-v0",
 game="SuperMarioBros-Nes-v0", ...)`. The module-qualified ID imports and
 registers the package; `game` is required. Direct construction through
 `EnvSuperMarioBrosNesTurboEmuVecEnv` has the same environment options.
+
+## Single environment
+
+`gym.make` on the same ID returns `EnvSuperMarioBrosNesTurboEmu`, a standard
+`gymnasium.Env` that passes Gymnasium's `check_env`. Use it with libraries and
+tutorials that expect one environment; use the vector environment for
+throughput.
+
+```python
+import gymnasium as gym
+
+env = gym.make(
+    "env_supermariobrosnes_turbo_emu:EnvSuperMarioBrosNesTurboEmu-v0",
+    rom_path="/absolute/path/to/SuperMarioBros.nes",
+)
+observation, info = env.reset(seed=123)
+observation, reward, terminated, truncated, info = env.step(env.action_space.sample())
+env.close()
+```
+
+- It runs one lane of the native emulator and accepts the vector environment's
+  options except `num_envs` and `num_threads`. `game` is optional.
+- Observations, rewards, flags, and infos are unbatched. Observations are owned
+  copies by default (`obs_copy="copy"`).
+- `reset(options={"state_index": i})` selects a `state_catalog` entry.
+  `capture_snapshot()` returns a live snapshot that
+  `reset(options={"snapshot": snapshot})` restores.
+- `ram()` returns CPU RAM, `render()` returns an RGB frame when
+  `render_mode="rgb_array"`, and `vector_env` exposes the underlying one-lane
+  vector environment.
+- Autoreset is not applied: reset after `terminated` or `truncated` before
+  stepping again.
+- `gym.make_vec(..., vectorization_mode="sync")` or `"async"` wraps single
+  environments in Gymnasium's own vector classes. The default vector factory
+  uses the native batched environment, which is much faster.
 
 ## Actions and observations
 

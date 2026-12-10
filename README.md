@@ -70,6 +70,10 @@ finally:
     env.close()
 ```
 
+For libraries and tutorials that expect one environment, `gym.make` on the same
+ID returns a standard `gymnasium.Env` that passes `check_env`.
+[Single-environment details](https://github.com/tsilva/env-SuperMarioBrosNes-turbo-emu/blob/main/API.md#single-environment).
+
 Turbo supports one-player Super Mario Bros on mapper 0/NROM, with image
 observations and separately accessible CPU RAM.
 

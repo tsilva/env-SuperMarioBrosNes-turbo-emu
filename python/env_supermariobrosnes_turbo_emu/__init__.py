@@ -33,8 +33,10 @@ from .env import (
     resolve_required_rom_path,
 )
 from .roms import RETRO_DATA_PATH_ENV_VAR, default_rom_path
+from .single_env import EnvSuperMarioBrosNesTurboEmu
 
 GYMNASIUM_ENV_ID = "EnvSuperMarioBrosNesTurboEmu-v0"
+_GYMNASIUM_ENTRY_POINT = "env_supermariobrosnes_turbo_emu:EnvSuperMarioBrosNesTurboEmu"
 _GYMNASIUM_VECTOR_ENTRY_POINT = "env_supermariobrosnes_turbo_emu:_make_gymnasium_vec_env"
 
 try:
@@ -58,12 +60,12 @@ def _register_gymnasium_env() -> None:
     if existing is None:
         gym.register(
             id=GYMNASIUM_ENV_ID,
-            entry_point=None,
+            entry_point=_GYMNASIUM_ENTRY_POINT,
             vector_entry_point=_GYMNASIUM_VECTOR_ENTRY_POINT,
         )
         return
     if (
-        existing.entry_point is None
+        existing.entry_point == _GYMNASIUM_ENTRY_POINT
         and existing.vector_entry_point == _GYMNASIUM_VECTOR_ENTRY_POINT
         and existing.kwargs == {}
         and existing.max_episode_steps is None
@@ -103,6 +105,7 @@ __all__ = [
     "PlayerTask",
     "RETRO_DATA_PATH_ENV_VAR",
     "State",
+    "EnvSuperMarioBrosNesTurboEmu",
     "EnvSuperMarioBrosNesTurboEmuVecEnv",
     "action_batch",
     "action_mask",

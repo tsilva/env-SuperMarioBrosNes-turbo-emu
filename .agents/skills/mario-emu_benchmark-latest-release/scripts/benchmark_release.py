@@ -4,6 +4,8 @@
 from __future__ import annotations
 
 import argparse
+import gzip
+import hashlib
 import json
 import os
 import re
@@ -11,6 +13,8 @@ import shlex
 import shutil
 import subprocess
 import sys
+import tarfile
+import tempfile
 import urllib.request
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -24,6 +28,8 @@ PROFILE_SHA256 = "441e0d511a7a18be43a3e700c7abd66f68177a9be2ac9ec177e536fc4b104b
 TURBOBENCH_VERSION = "2.0.13"
 HF_REPO_ID = "tsilva/env-supermariobrosnes-turbo-emu-benchmarks"
 INDEX_SCHEMA = "env-supermariobrosnes-turbo-emu.benchmark-index/v1"
+ARCHIVE_NAME = "evidence.tar.gz"
+PUBLIC_VIEWS = ("report.md", "chart.svg")
 ROM_SHA256 = "f61548fdf1670cffefcc4f0b7bdcdd9eaba0c226e3b74f8666071496988248de"
 CANONICAL_CPU = "AMD Ryzen 5 7600X"
 QUARANTINE = timedelta(hours=24)
@@ -301,6 +307,105 @@ def _load_index(path: Path | None, repo_id: str) -> dict[str, Any]:
     return index
 
 
+def _bundle_path(version: str, bundle_id: str) -> Path:
+    if not re.fullmatch(r"[0-9a-f]{64}", bundle_id):
+        raise ValueError("benchmark index has an invalid bundle ID")
+    return Path("bundles") / f"v{version}" / f"vs-{BASELINE}-{BASELINE_VERSION}" / bundle_id
+
+
+def _sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _pack_bundle(bundle: Path, archive: Path) -> dict[str, Any]:
+    unpacked_size = 0
+    with archive.open("xb") as output:
+        with gzip.GzipFile(filename="", fileobj=output, mode="wb", mtime=0) as compressed:
+            with tarfile.open(fileobj=compressed, mode="w") as tar:
+                for path in sorted(bundle.rglob("*")):
+                    if path.is_file():
+                        member = tarfile.TarInfo(path.relative_to(bundle).as_posix())
+                        member.size = path.stat().st_size
+                        unpacked_size += member.size
+                        with path.open("rb") as source:
+                            tar.addfile(member, source)
+    return {
+        "filename": ARCHIVE_NAME,
+        "sha256": _sha256(archive),
+        "size": archive.stat().st_size,
+        "unpacked_size": unpacked_size,
+    }
+
+
+def _unpack_bundle(
+    archive: Path, destination: Path, *, expected_files: int, expected_size: int
+) -> None:
+    names: set[str] = set()
+    size = 0
+    try:
+        with tarfile.open(archive, mode="r|gz") as tar:
+            for member in tar:
+                parts = member.name.split("/")
+                if (
+                    not member.isfile()
+                    or member.issparse()
+                    or any(part in {"", ".", ".."} for part in parts)
+                    or "\\" in member.name
+                    or member.name in names
+                    or member.size < 0
+                ):
+                    raise ValueError(f"unsafe benchmark archive member {member.name!r}")
+                names.add(member.name)
+                size += member.size
+                if len(names) > expected_files or size > expected_size:
+                    raise ValueError("benchmark archive exceeds the indexed inventory")
+                target = destination.joinpath(*parts)
+                target.parent.mkdir(parents=True, exist_ok=True)
+                with tar.extractfile(member) as source, target.open("xb") as output:
+                    shutil.copyfileobj(source, output)
+    except (OSError, EOFError, tarfile.TarError) as exc:
+        raise ValueError(f"cannot extract benchmark archive: {exc}") from exc
+    if len(names) != expected_files or size != expected_size:
+        raise ValueError("benchmark archive differs from the indexed inventory")
+
+
+def _verify_public_bundle(
+    directory: Path, entry: dict[str, Any], version: str, command_text: str
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    metadata = entry.get("archive")
+    if metadata is None:
+        return _bundle_entry(directory, version, command_text)
+
+    archive = directory / ARCHIVE_NAME
+    if (
+        not isinstance(metadata, dict)
+        or metadata.get("filename") != ARCHIVE_NAME
+        or not archive.is_file()
+        or archive.is_symlink()
+        or archive.stat().st_size != metadata.get("size")
+        or _sha256(archive) != metadata.get("sha256")
+    ):
+        raise ValueError("benchmark archive differs from the indexed digest or size")
+    count = entry.get("artifact_count")
+    size = metadata.get("unpacked_size")
+    if type(count) is not int or count < 1 or type(size) is not int or size < 1:
+        raise ValueError("benchmark archive has invalid inventory metadata")
+
+    with tempfile.TemporaryDirectory(prefix="turbobench-evidence-") as temporary:
+        bundle = Path(temporary)
+        _unpack_bundle(archive, bundle, expected_files=count + 1, expected_size=size)
+        checked, verified = _bundle_entry(bundle, version, command_text)
+        for filename in PUBLIC_VIEWS:
+            view = directory / filename
+            if not view.is_file() or _sha256(view) != _sha256(bundle / filename):
+                raise ValueError(f"public {filename} differs from the verified bundle")
+        return checked, verified
+
+
 def _render_card(index: dict[str, Any]) -> str:
     entries = index["entries"]
     latest_id = index["latest_bundle_id"]
@@ -345,6 +450,12 @@ def _render_card(index: dict[str, Any]) -> str:
         [
             "",
             f"[Read the complete generated report]({path}/report.md)",
+        ]
+    )
+    if latest.get("archive"):
+        lines.append(f"[Download the full evidence archive]({path}/{ARCHIVE_NAME})")
+    lines.extend(
+        [
             "",
             "## Published bundles",
             "",
@@ -353,10 +464,13 @@ def _render_card(index: dict[str, Any]) -> str:
         ]
     )
     for entry in reversed(entries):
+        evidence = f"[report]({entry['path']}/report.md)"
+        if entry.get("archive"):
+            evidence += f" · [archive]({entry['path']}/{ARCHIVE_NAME})"
         lines.append(
             f"| `{PROJECT}=={entry['package_version']}` | "
             f"`{BASELINE}=={BASELINE_VERSION}` | `{entry['bundle_id']}` | "
-            f"[report]({entry['path']}/report.md) |"
+            f"{evidence} |"
         )
     lines.extend(
         [
@@ -366,8 +480,20 @@ def _render_card(index: dict[str, Any]) -> str:
             "```bash",
             f"hf download {index['repo_id']} --type dataset \\",
             f"  --revision v{latest['package_version']} --local-dir ./benchmark-evidence",
-            f"uvx --from turbobench-cli=={latest['tool']['version']} turbobench verify \\",
-            f"  ./benchmark-evidence/{path}",
+        ]
+    )
+    evidence_path = f"./benchmark-evidence/{path}"
+    if latest.get("archive"):
+        lines.extend(
+            [
+                "mkdir ./verified-bundle",
+                f"tar -xzf {evidence_path}/{ARCHIVE_NAME} -C ./verified-bundle",
+            ]
+        )
+        evidence_path = "./verified-bundle"
+    lines.extend(
+        [
+            f"uvx --from turbobench-cli=={latest['tool']['version']} turbobench verify {evidence_path}",
             "```",
             "",
             "The candidate package, baseline, Python runtime, workload profile, raw paired "
@@ -406,12 +532,7 @@ def stage(args: argparse.Namespace) -> dict[str, Any]:
     else:
         index["entries"].append(entry)
 
-    relative = (
-        Path("bundles")
-        / f"v{version}"
-        / f"vs-{BASELINE}-{BASELINE_VERSION}"
-        / entry["bundle_id"]
-    )
+    relative = _bundle_path(version, entry["bundle_id"])
     entry["path"] = relative.as_posix()
     index["latest_version"] = version
     index["latest_bundle_id"] = entry["bundle_id"]
@@ -421,10 +542,16 @@ def stage(args: argparse.Namespace) -> dict[str, Any]:
         raise ValueError(f"refusing to overwrite staging path: {output}")
     output.mkdir(parents=True)
     destination = output / relative
-    shutil.copytree(bundle, destination)
-    copied = _verify_with_turbobench(destination, args.turbobench_command)
-    if copied.get("bundle_id") != entry["bundle_id"]:
-        raise ValueError("copied bundle ID changed during staging")
+    destination.mkdir(parents=True)
+    archive = _pack_bundle(bundle, destination / ARCHIVE_NAME)
+    if existing and entry.get("archive") != archive:
+        raise ValueError(f"preserve the existing archive for indexed version {version}")
+    entry["archive"] = archive
+    for filename in PUBLIC_VIEWS:
+        shutil.copyfile(bundle / filename, destination / filename)
+    _, copied = _verify_public_bundle(destination, entry, version, args.turbobench_command)
+    if copied["bundle_id"] != entry["bundle_id"]:
+        raise ValueError("archived bundle ID changed during staging")
     _write_json(output / "benchmark-index.json", index)
     (output / "README.md").write_text(_render_card(index), encoding="utf-8")
     return {
@@ -434,6 +561,7 @@ def stage(args: argparse.Namespace) -> dict[str, Any]:
         "bundle_id": entry["bundle_id"],
         "bundle_path": relative.as_posix(),
         "artifact_count": verified["artifact_count"],
+        "archive": archive,
     }
 
 
@@ -448,8 +576,13 @@ def verify_snapshot(args: argparse.Namespace) -> dict[str, Any]:
             f"expected exactly one index entry for {args.version}; found {len(matches)}"
         )
     entry = matches[0]
-    bundle = root / str(entry["path"])
-    checked, verified = _bundle_entry(bundle, args.version, args.turbobench_command)
+    version = _safe_component(args.version, "version")
+    relative = _bundle_path(version, entry["bundle_id"])
+    if str(entry["path"]) != relative.as_posix():
+        raise ValueError("benchmark index has an unexpected bundle path")
+    checked, verified = _verify_public_bundle(
+        root / relative, entry, version, args.turbobench_command
+    )
     if checked["bundle_id"] != entry.get("bundle_id"):
         raise ValueError("downloaded bundle ID does not match benchmark-index.json")
     return {

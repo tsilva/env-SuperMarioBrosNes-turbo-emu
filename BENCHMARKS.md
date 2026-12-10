@@ -41,6 +41,19 @@ Linux wheel SHA-256 digests are
 and `4451c5f8209dbdbf343d29ab028ec7d40d28b9c7459ac4e632be990bc2f1eac3` for
 Stable Retro.
 
+The canonical pooling-off bundle is published under the
+[Hugging Face `v0.7.10` tag](https://huggingface.co/datasets/tsilva/env-supermariobrosnes-turbo-emu-benchmarks/tree/v0.7.10).
+An anonymous download of the archived evidence passed TurboBench verification
+for all 132 artifacts with the original bundle ID.
+[Download the full archive](https://huggingface.co/datasets/tsilva/env-supermariobrosnes-turbo-emu-benchmarks/resolve/v0.7.10/bundles/v0.7.10/vs-stable-retro-1.0.1/b017f564ab3a532817b8e0bf9e3561914a7efb18baa05bfd4c67d21d33ee81bb/evidence.tar.gz)
+or [read the generated report](https://huggingface.co/datasets/tsilva/env-supermariobrosnes-turbo-emu-benchmarks/blob/v0.7.10/bundles/v0.7.10/vs-stable-retro-1.0.1/b017f564ab3a532817b8e0bf9e3561914a7efb18baa05bfd4c67d21d33ee81bb/report.md).
+
+```bash
+mkdir verified-benchmark
+tar -xzf evidence.tar.gz -C verified-benchmark
+uvx --from turbobench-cli==2.0.13 turbobench verify verified-benchmark
+```
+
 Supply the canonical ROM and the World 1 save states. The profiles use
 `Level1-1` through `Level1-4`, deterministic actions, frame skip 4, four
 stacked grayscale frames, a masked HUD, and area resize to `84×84`. With
