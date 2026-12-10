@@ -33,10 +33,15 @@ is permanently disabled: stepping a terminal lane again is an error until that
 lane is explicitly reset through `options["reset_mask"]`.
 
 Construct it through the Gymnasium vector factory with
-`gym.make_vec("env_supermariobrosnes_turbo_emu:EnvSuperMarioBrosNesTurboEmu-v0",
-game="SuperMarioBros-Nes-v0", ...)`. The module-qualified ID imports and
-registers the package; `game` is required. Direct construction through
-`EnvSuperMarioBrosNesTurboEmuVecEnv` has the same environment options.
+`gym.make_vec("env_supermariobrosnes_turbo_emu:SuperMarioBrosTurbo-v0", num_envs=16, ...)`.
+The module-qualified ID imports and registers the package; `game` is optional
+and defaults to `"SuperMarioBros-Nes-v0"`. Direct construction through
+`EnvSuperMarioBrosNesTurboEmuVecEnv` has the same environment options, with
+`game` required.
+
+Releases up to 0.7.11 used the ID `EnvSuperMarioBrosNesTurboEmu-v0`. That ID
+still builds the same environments for both `gym.make` and `gym.make_vec` but
+emits a `DeprecationWarning` and will be removed in a future release.
 
 ## Single environment
 
@@ -49,7 +54,7 @@ throughput.
 import gymnasium as gym
 
 env = gym.make(
-    "env_supermariobrosnes_turbo_emu:EnvSuperMarioBrosNesTurboEmu-v0",
+    "env_supermariobrosnes_turbo_emu:SuperMarioBrosTurbo-v0",
     rom_path="/absolute/path/to/SuperMarioBros.nes",
 )
 observation, info = env.reset(seed=123)

@@ -62,6 +62,7 @@ def noop(num_envs: int) -> np.ndarray:
 def test_generic_gymnasium_registration_is_idempotent(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    assert smb_turbo.GYMNASIUM_ENV_ID == "SuperMarioBrosTurbo-v0"
     spec = gym.spec(smb_turbo.GYMNASIUM_ENV_ID)
     assert spec.entry_point == (
         "env_supermariobrosnes_turbo_emu:EnvSuperMarioBrosNesTurboEmu"
@@ -70,22 +71,29 @@ def test_generic_gymnasium_registration_is_idempotent(
         "env_supermariobrosnes_turbo_emu:_make_gymnasium_vec_env"
     )
     assert spec.kwargs == {}
+    legacy = gym.spec(smb_turbo.LEGACY_GYMNASIUM_ENV_ID)
+    assert legacy.id == "EnvSuperMarioBrosNesTurboEmu-v0"
+    assert legacy.entry_point == (
+        "env_supermariobrosnes_turbo_emu:_LegacyEnvSuperMarioBrosNesTurboEmu"
+    )
+    assert legacy.vector_entry_point == (
+        "env_supermariobrosnes_turbo_emu:_make_legacy_gymnasium_vec_env"
+    )
     smb_turbo._register_gymnasium_env()
 
-    with pytest.raises(TypeError, match="game"):
-        gym.make_vec(smb_turbo.GYMNASIUM_ENV_ID, num_envs=1)
+    with pytest.raises(ValueError, match="only supports 'SuperMarioBros-Nes-v0'"):
+        gym.make_vec(smb_turbo.GYMNASIUM_ENV_ID, game="Other-Nes-v0", num_envs=1)
 
-    monkeypatch.setitem(
-        gym.registry,
-        smb_turbo.GYMNASIUM_ENV_ID,
-        EnvSpec(
-            id=smb_turbo.GYMNASIUM_ENV_ID,
+    for env_id in (smb_turbo.GYMNASIUM_ENV_ID, smb_turbo.LEGACY_GYMNASIUM_ENV_ID):
+        conflicting = EnvSpec(
+            id=env_id,
             entry_point="env_supermariobrosnes_turbo_emu:EnvSuperMarioBrosNesTurboEmu",
             vector_entry_point="tests:conflicting_factory",
-        ),
-    )
-    with pytest.raises(gym.error.Error, match="conflicting specification"):
-        smb_turbo._register_gymnasium_env()
+        )
+        with monkeypatch.context() as patch:
+            patch.setitem(gym.registry, env_id, conflicting)
+            with pytest.raises(gym.error.Error, match="conflicting specification"):
+                smb_turbo._register_gymnasium_env()
 
 
 def test_module_qualified_gymnasium_id_registers_in_a_clean_process() -> None:
@@ -99,19 +107,21 @@ def test_module_qualified_gymnasium_id_registers_in_a_clean_process() -> None:
             sys.executable,
             "-c",
             'exec("""import gymnasium as gym\n'
-            "assert 'EnvSuperMarioBrosNesTurboEmu-v0' not in gym.registry\n"
+            "assert 'SuperMarioBrosTurbo-v0' not in gym.registry\n"
             "try:\n"
             "    gym.make_vec(\n"
-            "        'env_supermariobrosnes_turbo_emu:EnvSuperMarioBrosNesTurboEmu-v0',\n"
+            "        'env_supermariobrosnes_turbo_emu:SuperMarioBrosTurbo-v0',\n"
+            "        game='Other-Nes-v0',\n"
             "        num_envs=1,\n"
             "    )\n"
-            "except TypeError as exc:\n"
-            "    assert 'game' in str(exc)\n"
+            "except ValueError as exc:\n"
+            "    assert 'SuperMarioBros-Nes-v0' in str(exc)\n"
             "else:\n"
-            "    raise AssertionError('game was not required')\n"
-            "spec = gym.spec('EnvSuperMarioBrosNesTurboEmu-v0')\n"
+            "    raise AssertionError('unsupported game was accepted')\n"
+            "spec = gym.spec('SuperMarioBrosTurbo-v0')\n"
             "assert spec.vector_entry_point == "
-            '\'env_supermariobrosnes_turbo_emu:_make_gymnasium_vec_env\'\n""")',
+            "'env_supermariobrosnes_turbo_emu:_make_gymnasium_vec_env'\n"
+            "assert 'EnvSuperMarioBrosNesTurboEmu-v0' in gym.registry\n\"\"\")",
         ],
         check=True,
         cwd=root,
@@ -119,10 +129,25 @@ def test_module_qualified_gymnasium_id_registers_in_a_clean_process() -> None:
     )
 
 
+def test_legacy_gymnasium_id_warns_and_builds_the_same_environments() -> None:
+    with pytest.warns(DeprecationWarning, match="SuperMarioBrosTurbo-v0"):
+        single = gym.make(smb_turbo.LEGACY_GYMNASIUM_ENV_ID, rom_path=require_rom())
+    single.close()
+    assert isinstance(single.unwrapped, smb_turbo.EnvSuperMarioBrosNesTurboEmu)
+    with pytest.warns(DeprecationWarning, match="SuperMarioBrosTurbo-v0"):
+        vector = gym.make_vec(
+            smb_turbo.LEGACY_GYMNASIUM_ENV_ID,
+            game="SuperMarioBros-Nes-v0",
+            rom_path=require_rom(),
+            num_envs=2,
+        )
+    vector.close()
+    assert isinstance(vector, EnvSuperMarioBrosNesTurboEmuVecEnv)
+
+
 def test_generic_gymnasium_factory_runs_native_vector_env() -> None:
     env = gym.make_vec(
-        "env_supermariobrosnes_turbo_emu:EnvSuperMarioBrosNesTurboEmu-v0",
-        game="SuperMarioBros-Nes-v0",
+        "env_supermariobrosnes_turbo_emu:SuperMarioBrosTurbo-v0",
         state="Level1-1",
         rom_path=require_rom(),
         num_envs=2,

@@ -53,8 +53,7 @@ import gymnasium as gym
 from env_supermariobrosnes_turbo_emu import Actions, action_batch
 
 env = gym.make_vec(
-    "env_supermariobrosnes_turbo_emu:EnvSuperMarioBrosNesTurboEmu-v0",
-    game="SuperMarioBros-Nes-v0",
+    "env_supermariobrosnes_turbo_emu:SuperMarioBrosTurbo-v0",
     state="Level1-1",
     rom_path="/absolute/path/to/SuperMarioBros.nes",
     num_envs=16,

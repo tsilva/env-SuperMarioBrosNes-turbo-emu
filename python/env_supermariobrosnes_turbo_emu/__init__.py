@@ -1,5 +1,6 @@
 from importlib.metadata import PackageNotFoundError, version
 from typing import Any
+import warnings
 
 import gymnasium as gym
 
@@ -13,6 +14,7 @@ from .env import (
     AVAILABLE_INFO_KEYS,
     BUTTON_TO_INDEX,
     CORE_ACTION_MEANINGS,
+    DEFAULT_STABLE_RETRO_GAME,
     EXTRA_INFO_KEYS,
     INFO_KEYS,
     NES_BUTTONS,
@@ -35,9 +37,22 @@ from .env import (
 from .roms import RETRO_DATA_PATH_ENV_VAR, default_rom_path
 from .single_env import EnvSuperMarioBrosNesTurboEmu
 
-GYMNASIUM_ENV_ID = "EnvSuperMarioBrosNesTurboEmu-v0"
+GYMNASIUM_ENV_ID = "SuperMarioBrosTurbo-v0"
+LEGACY_GYMNASIUM_ENV_ID = "EnvSuperMarioBrosNesTurboEmu-v0"
 _GYMNASIUM_ENTRY_POINT = "env_supermariobrosnes_turbo_emu:EnvSuperMarioBrosNesTurboEmu"
 _GYMNASIUM_VECTOR_ENTRY_POINT = "env_supermariobrosnes_turbo_emu:_make_gymnasium_vec_env"
+_LEGACY_GYMNASIUM_ENTRY_POINT = "env_supermariobrosnes_turbo_emu:_LegacyEnvSuperMarioBrosNesTurboEmu"
+_LEGACY_GYMNASIUM_VECTOR_ENTRY_POINT = (
+    "env_supermariobrosnes_turbo_emu:_make_legacy_gymnasium_vec_env"
+)
+_GYMNASIUM_REGISTRATIONS = (
+    (GYMNASIUM_ENV_ID, _GYMNASIUM_ENTRY_POINT, _GYMNASIUM_VECTOR_ENTRY_POINT),
+    (
+        LEGACY_GYMNASIUM_ENV_ID,
+        _LEGACY_GYMNASIUM_ENTRY_POINT,
+        _LEGACY_GYMNASIUM_VECTOR_ENTRY_POINT,
+    ),
+)
 
 try:
     __version__ = version("env-supermariobrosnes-turbo-emu")
@@ -46,7 +61,7 @@ except PackageNotFoundError:  # Source tree imported without an installed distri
 
 
 def _make_gymnasium_vec_env(
-    *, game: str, num_envs: int = 1, **kwargs: Any
+    *, game: str = DEFAULT_STABLE_RETRO_GAME, num_envs: int = 1, **kwargs: Any
 ) -> EnvSuperMarioBrosNesTurboEmuVecEnv:
     return EnvSuperMarioBrosNesTurboEmuVecEnv(
         game=game,
@@ -55,27 +70,50 @@ def _make_gymnasium_vec_env(
     )
 
 
-def _register_gymnasium_env() -> None:
-    existing = gym.registry.get(GYMNASIUM_ENV_ID)
-    if existing is None:
-        gym.register(
-            id=GYMNASIUM_ENV_ID,
-            entry_point=_GYMNASIUM_ENTRY_POINT,
-            vector_entry_point=_GYMNASIUM_VECTOR_ENTRY_POINT,
-        )
-        return
-    if (
-        existing.entry_point == _GYMNASIUM_ENTRY_POINT
-        and existing.vector_entry_point == _GYMNASIUM_VECTOR_ENTRY_POINT
-        and existing.kwargs == {}
-        and existing.max_episode_steps is None
-        and existing.additional_wrappers == ()
-    ):
-        return
-    raise gym.error.Error(
-        f"Gymnasium environment ID {GYMNASIUM_ENV_ID!r} is already registered "
-        "with a conflicting specification"
+def _warn_legacy_gymnasium_env_id() -> None:
+    warnings.warn(
+        f"Gymnasium environment ID {LEGACY_GYMNASIUM_ENV_ID!r} is deprecated and will "
+        f"be removed in a future release; use {GYMNASIUM_ENV_ID!r}",
+        DeprecationWarning,
+        stacklevel=4,
     )
+
+
+class _LegacyEnvSuperMarioBrosNesTurboEmu(EnvSuperMarioBrosNesTurboEmu):
+    """Single environment behind the deprecated Gymnasium ID."""
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        _warn_legacy_gymnasium_env_id()
+        super().__init__(*args, **kwargs)
+
+
+def _make_legacy_gymnasium_vec_env(**kwargs: Any) -> EnvSuperMarioBrosNesTurboEmuVecEnv:
+    _warn_legacy_gymnasium_env_id()
+    return _make_gymnasium_vec_env(**kwargs)
+
+
+def _register_gymnasium_env() -> None:
+    for env_id, entry_point, vector_entry_point in _GYMNASIUM_REGISTRATIONS:
+        existing = gym.registry.get(env_id)
+        if existing is None:
+            gym.register(
+                id=env_id,
+                entry_point=entry_point,
+                vector_entry_point=vector_entry_point,
+            )
+            continue
+        if (
+            existing.entry_point == entry_point
+            and existing.vector_entry_point == vector_entry_point
+            and existing.kwargs == {}
+            and existing.max_episode_steps is None
+            and existing.additional_wrappers == ()
+        ):
+            continue
+        raise gym.error.Error(
+            f"Gymnasium environment ID {env_id!r} is already registered "
+            "with a conflicting specification"
+        )
 
 
 _register_gymnasium_env()
@@ -92,6 +130,7 @@ __all__ = [
     "EXTRA_INFO_KEYS",
     "INFO_KEYS",
     "GYMNASIUM_ENV_ID",
+    "LEGACY_GYMNASIUM_ENV_ID",
     "NES_BUTTONS",
     "Actions",
     "AreaType",
