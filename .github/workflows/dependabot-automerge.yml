@@ -13,6 +13,6 @@ jobs:
     if: github.event.pull_request.user.login == 'dependabot[bot]' && github.event.sender.login == 'dependabot[bot]'
     runs-on: ubuntu-latest
     steps:
-      - uses: tsilva/.github/.github/actions/dependabot-patch-automerge@c6e7bfcfcea08a9ccb5612c09796e227109a5150
+      - uses: tsilva/.github/.github/actions/dependabot-patch-automerge@2317c4214dd7b572d669dd4bcdf747e919f5001d
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
