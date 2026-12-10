@@ -90,7 +90,7 @@ review and are not granted rights by the MIT license. See [NOTICE.md](NOTICE.md)
 
 The patch auto-merge workflow requires both the PR author and event sender to be
 Dependabot. Maintainer-prepared updates retain the normal CI checks and require
-a manual merge. Dependency versions remain subject to the 48-hour release-age
+a manual merge. Dependency versions remain subject to the 24-hour release-age
 policy.
 
 Keep the security constraints in `pyproject.toml` and `uv-tool.toml` aligned.

@@ -26,8 +26,7 @@ HF_REPO_ID = "tsilva/env-supermariobrosnes-turbo-emu-benchmarks"
 INDEX_SCHEMA = "env-supermariobrosnes-turbo-emu.benchmark-index/v1"
 ROM_SHA256 = "f61548fdf1670cffefcc4f0b7bdcdd9eaba0c226e3b74f8666071496988248de"
 CANONICAL_CPU = "AMD Ryzen 5 7600X"
-QUARANTINE = timedelta(days=7)
-QUARANTINE_EXEMPT_PROJECTS = frozenset({PROJECT})
+QUARANTINE = timedelta(hours=24)
 PYPI_URL = "https://pypi.org/pypi/{project}/json"
 
 
@@ -61,11 +60,6 @@ def _iso(value: datetime) -> str:
 
 def _now_utc() -> datetime:
     return datetime.now(timezone.utc)
-
-
-def _quarantine_for_project(project: str) -> timedelta:
-    normalized = re.sub(r"[-_.]+", "-", project).casefold()
-    return timedelta(0) if normalized in QUARANTINE_EXEMPT_PROJECTS else QUARANTINE
 
 
 def _request_pypi(project: str) -> dict[str, Any]:
@@ -114,7 +108,7 @@ def latest_release(project: str, *, require_eligible: bool) -> dict[str, Any]:
         _parse_time(item.get("upload_time_iso_8601") or item.get("upload_time"))
         for item in files
     )
-    quarantine = _quarantine_for_project(project)
+    quarantine = QUARANTINE
     eligible_at = uploaded + quarantine
     now = _now_utc()
     result = {
@@ -123,14 +117,13 @@ def latest_release(project: str, *, require_eligible: bool) -> dict[str, Any]:
         "uploaded_at": _iso(uploaded),
         "eligible_at": _iso(eligible_at),
         "eligible": now >= eligible_at,
-        "quarantine_exempt": quarantine == timedelta(0),
         "linux_x86_64_cp39_abi3_wheels": matching_wheels,
         "pypi_url": f"https://pypi.org/project/{project}/{version}/",
     }
     if require_eligible and not result["eligible"]:
         raise ValueError(
             f"{project}=={version} is the latest release but remains inside TurboBench's "
-            f"seven-day quarantine until {result['eligible_at']}"
+            f"24-hour quarantine until {result['eligible_at']}"
         )
     return result
 

@@ -11,11 +11,8 @@ endif
 PLAY_ARGS ?= Level1-1
 PYTEST_ARGS ?=
 TURBOBENCH_VERSION := 2.0.13
-# Allow this exact TurboBench release while keeping the dependency cooldown.
-TURBOBENCH_RELEASE_CUTOFF := 2026-12-07T18:46:57Z
 TURBOBENCH ?= uvx --config-file "$(CURDIR)/uv-tool.toml" --python 3.11 \
-	--from "turbobench-cli==$(TURBOBENCH_VERSION)" \
-	--exclude-newer-package "turbobench-cli=$(TURBOBENCH_RELEASE_CUTOFF)" turbobench
+	--from "turbobench-cli==$(TURBOBENCH_VERSION)" turbobench
 TURBOBENCH_ASSET_ROOT ?= $(CURDIR)/python/env_supermariobrosnes_turbo_emu/data
 export TURBOBENCH_ASSET_ROOT
 

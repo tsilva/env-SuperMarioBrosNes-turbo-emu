@@ -12,9 +12,8 @@ after every gate passes.
 ## Fixed contract
 
 - Candidate: newest stable version shown by PyPI for
-  `env-supermariobrosnes-turbo-emu`. This project is explicitly exempt from the
-  seven-day package quarantine; all other TurboBench package quarantine policy
-  remains unchanged.
+  `env-supermariobrosnes-turbo-emu` that is at least 24 hours old. Every package,
+  this one included, follows the 24-hour quarantine with no exceptions.
 - Baseline: `stable-retro@1.0.1` only. Do not add `stable-retro-turbo` to the
   public comparison unless the user explicitly changes that policy.
 - Benchmark and publication verifier: `turbobench-cli==2.0.13`, profile
@@ -34,10 +33,9 @@ after every gate passes.
 - History: add one immutable `v<VERSION>` HF tag per package version; never
   delete or replace an existing version with a different bundle ID.
 
-Treat TurboBench as the authority for eligibility. The explicit
-`env-supermariobrosnes-turbo-emu` exemption permits its newest stable release to run
-immediately, but no other eligibility, exact-artifact, or validity gate is
-waived. Do not benchmark an older release while calling it latest and do not
+Treat TurboBench as the authority for eligibility. The newest stable release
+becomes eligible 24 hours after upload; no eligibility, exact-artifact, or
+validity gate is waived. Do not benchmark an older release while calling it latest and do not
 upload a diagnostic run.
 
 ## 1. Resolve and preflight
@@ -49,8 +47,8 @@ python3 .agents/skills/mario-emu_benchmark-latest-release/scripts/benchmark_rele
   latest --require-eligible
 ```
 
-Record `version`, `uploaded_at`, `eligible_at`, and `quarantine_exempt` from the
-JSON. Require `quarantine_exempt: true`, and confirm that the version is visible
+Record `version`, `uploaded_at`, and `eligible_at` from the JSON. Require
+`eligible: true`, and confirm that the version is visible
 on PyPI and has the Linux x86-64 `cp39-abi3` wheel.
 
 On the canonical benchmark host:

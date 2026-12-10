@@ -129,7 +129,6 @@ Then run:
 
 ```bash
 uv tool install --refresh --force \
-  --exclude-newer-package turbobench-cli=2026-08-13T15:41:56Z \
   turbobench-cli==1.0.2
 hf download tsilva/supermariobros-nes-turbo-benchmarks \
   --type dataset --revision v0.6.4 --local-dir ./benchmark-evidence
@@ -157,7 +156,6 @@ Install the benchmark's recorded CLI for reproduction with:
 
 ```bash
 uv tool install \
-  --exclude-newer-package turbobench-cli=2026-08-13T14:50:17Z \
   turbobench-cli==1.0.1
 ```
 

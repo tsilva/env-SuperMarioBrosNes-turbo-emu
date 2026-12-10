@@ -44,7 +44,21 @@ def _payload(uploaded: datetime) -> dict:
     }
 
 
-def test_supermario_project_is_exempt_from_package_quarantine(monkeypatch) -> None:
+def test_supermario_project_follows_the_24_hour_quarantine(monkeypatch) -> None:
+    module = _benchmark_release_module()
+    uploaded = datetime(2026, 8, 12, 12, 20, tzinfo=timezone.utc)
+    monkeypatch.setattr(module, "_request_pypi", lambda project: _payload(uploaded))
+    monkeypatch.setattr(
+        module,
+        "_now_utc",
+        lambda: datetime(2026, 8, 13, 0, 20, tzinfo=timezone.utc),
+    )
+
+    with pytest.raises(ValueError, match="24-hour quarantine"):
+        module.latest_release("env-supermariobrosnes-turbo-emu", require_eligible=True)
+
+
+def test_release_is_eligible_after_24_hours(monkeypatch) -> None:
     module = _benchmark_release_module()
     uploaded = datetime(2026, 8, 12, 12, 20, tzinfo=timezone.utc)
     monkeypatch.setattr(module, "_request_pypi", lambda project: _payload(uploaded))
@@ -54,27 +68,10 @@ def test_supermario_project_is_exempt_from_package_quarantine(monkeypatch) -> No
         lambda: datetime(2026, 8, 13, 12, 20, tzinfo=timezone.utc),
     )
 
-    result = module.latest_release(
-        "env-supermariobrosnes-turbo-emu", require_eligible=True
-    )
+    result = module.latest_release("env-supermariobrosnes-turbo-emu", require_eligible=True)
 
     assert result["eligible"] is True
-    assert result["quarantine_exempt"] is True
-    assert result["eligible_at"] == result["uploaded_at"]
-
-
-def test_other_projects_keep_the_seven_day_quarantine(monkeypatch) -> None:
-    module = _benchmark_release_module()
-    uploaded = datetime(2026, 8, 12, 12, 20, tzinfo=timezone.utc)
-    monkeypatch.setattr(module, "_request_pypi", lambda project: _payload(uploaded))
-    monkeypatch.setattr(
-        module,
-        "_now_utc",
-        lambda: datetime(2026, 8, 13, 12, 20, tzinfo=timezone.utc),
-    )
-
-    with pytest.raises(ValueError, match="seven-day quarantine"):
-        module.latest_release("another-project", require_eligible=True)
+    assert result["eligible_at"] == "2026-08-13T12:20:00Z"
 
 
 def test_publication_uses_the_pinned_release_harness(tmp_path, monkeypatch) -> None:
