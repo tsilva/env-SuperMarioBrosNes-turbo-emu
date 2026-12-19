@@ -25,3 +25,13 @@ The project `mario-emu_build-release` skill composes `$private-skills_release-wo
 `/Users/tsilva/.agents/skills/private-skills_release-workflow/SKILL.md`.
 Read both for release work; keep project commands, version policy, artifact
 requirements, and approval gates in the project adapter.
+
+## Private case study
+
+<!-- private-devlogs:enabled -->
+For authorized development, follow `../private-devlogs/AGENTS.md` from this
+Git root. This checkout holds the shared Mario Turbo and TurboBench log.
+Silently record only significant challenges in matching game behavior or
+measuring and improving throughput, how they were addressed and the evidence
+that changed the conclusion. Skip routine and read-only work. If the private
+checkout is absent, skip capture. Keep logs out of this project's Git history.
