@@ -44,7 +44,7 @@ jobs:
           ref: ${{ github.event_name == 'workflow_dispatch' && inputs.ref || github.ref }}
 
       - name: Verify source identity
-        uses: tsilva/.github/.github/actions/verify-release-source@1f27475d95fb1bf53c55d919f1b9bac5219ae753
+        uses: tsilva/.github/.github/actions/verify-release-source@0fe5660cbfb9aa3b9f701ea30fbdc08b6e043416
         with:
           dispatch-branch: main
           dispatch-sha: ${{ inputs.ref }}
@@ -166,7 +166,7 @@ jobs:
         run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
       - name: Verify source identity
-        uses: tsilva/.github/.github/actions/verify-release-source@1f27475d95fb1bf53c55d919f1b9bac5219ae753
+        uses: tsilva/.github/.github/actions/verify-release-source@0fe5660cbfb9aa3b9f701ea30fbdc08b6e043416
         with:
           dispatch-branch: main
           dispatch-sha: ${{ inputs.ref }}
@@ -225,7 +225,7 @@ jobs:
           ref: ${{ inputs.ref || github.sha }}
 
       - name: Verify source identity
-        uses: tsilva/.github/.github/actions/verify-release-source@1f27475d95fb1bf53c55d919f1b9bac5219ae753
+        uses: tsilva/.github/.github/actions/verify-release-source@0fe5660cbfb9aa3b9f701ea30fbdc08b6e043416
         with:
           dispatch-branch: main
           dispatch-sha: ${{ inputs.ref }}
@@ -351,7 +351,7 @@ jobs:
           ref: ${{ github.event_name == 'workflow_dispatch' && inputs.ref || github.ref }}
 
       - name: Verify source identity
-        uses: tsilva/.github/.github/actions/verify-release-source@1f27475d95fb1bf53c55d919f1b9bac5219ae753
+        uses: tsilva/.github/.github/actions/verify-release-source@0fe5660cbfb9aa3b9f701ea30fbdc08b6e043416
         with:
           dispatch-branch: main
           dispatch-sha: ${{ inputs.ref }}
