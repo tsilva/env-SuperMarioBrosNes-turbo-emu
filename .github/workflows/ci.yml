@@ -35,7 +35,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: tsilva/.github/.github/actions/setup-python-uv@aa93a1f3e7d45cc53bdbe13d0c818c5f379c0306
+      - uses: tsilva/.github/.github/actions/setup-python-uv@c73183789a39ae9cb2543ae5c3059c8cbe64121a
         with:
           python-version: "${{ matrix.python-version }}"
           working-directory: "${{ github.workspace }}"
@@ -87,7 +87,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: tsilva/.github/.github/actions/setup-python-uv@aa93a1f3e7d45cc53bdbe13d0c818c5f379c0306
+      - uses: tsilva/.github/.github/actions/setup-python-uv@c73183789a39ae9cb2543ae5c3059c8cbe64121a
         with:
           python-version: "3.9"
           working-directory: "${{ github.workspace }}"
@@ -136,7 +136,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: tsilva/.github/.github/actions/setup-python-uv@aa93a1f3e7d45cc53bdbe13d0c818c5f379c0306
+      - uses: tsilva/.github/.github/actions/setup-python-uv@c73183789a39ae9cb2543ae5c3059c8cbe64121a
         with:
           python-version: "3.14"
           working-directory: "${{ github.workspace }}"
