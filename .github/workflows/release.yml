@@ -49,7 +49,7 @@ jobs:
           dispatch-branch: main
           dispatch-sha: ${{ inputs.ref }}
 
-      - uses: tsilva/.github/.github/actions/setup-python-uv@e71116ed5867caa6f424a642af8f25838f486767
+      - uses: tsilva/.github/.github/actions/setup-python-uv@c73183789a39ae9cb2543ae5c3059c8cbe64121a
         with:
           python-version: "${{ env.PYTHON_VERSION }}"
           uv-version: "0.11.13"
@@ -171,7 +171,7 @@ jobs:
           dispatch-branch: main
           dispatch-sha: ${{ inputs.ref }}
 
-      - uses: tsilva/.github/.github/actions/setup-python-uv@e71116ed5867caa6f424a642af8f25838f486767
+      - uses: tsilva/.github/.github/actions/setup-python-uv@c73183789a39ae9cb2543ae5c3059c8cbe64121a
         with:
           python-version: "${{ env.PYTHON_VERSION }}"
           uv-version: "0.11.13"
@@ -356,7 +356,7 @@ jobs:
           dispatch-branch: main
           dispatch-sha: ${{ inputs.ref }}
 
-      - uses: tsilva/.github/.github/actions/setup-python-uv@e71116ed5867caa6f424a642af8f25838f486767
+      - uses: tsilva/.github/.github/actions/setup-python-uv@c73183789a39ae9cb2543ae5c3059c8cbe64121a
         with:
           python-version: "${{ env.PYTHON_VERSION }}"
           uv-version: "0.11.13"
