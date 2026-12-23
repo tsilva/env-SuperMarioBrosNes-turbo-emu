@@ -125,7 +125,7 @@ is unavailable or a check fails, keep the verified bundle and report the failed
 gate.
 
 Use a new owner-only directory under the repository's ignored
-`.internal/benchmark-publication/`. Set `WORK` to that relative directory,
+`.local/benchmark-publication/`. Set `WORK` to that relative directory,
 `VERSION` to the verified package version, and `BUNDLE` to the absolute path of
 the verified local bundle. Keep the commit receipt and plan in `WORK`.
 

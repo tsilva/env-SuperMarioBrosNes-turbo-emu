@@ -586,6 +586,7 @@ class EnvSuperMarioBrosNesTurboEmuVecEnv(VectorEnv):
         frame_stack: int = 4,
         maxpool_last_two: bool = False,
         noop_reset_max: int = 0,
+        noop_reset_include_zero: bool = False,
         use_fire_reset: bool = False,
         sticky_action_prob: float = 0.0,
         reward_clip: bool | Sequence[float] = False,
@@ -737,6 +738,7 @@ class EnvSuperMarioBrosNesTurboEmuVecEnv(VectorEnv):
             self.obs_resize_algorithm,
             num_threads,
             selected_extra_ids,
+            bool(noop_reset_include_zero),
         )
         self._state_catalog = tuple(state_names)
         self.num_envs = self._core.num_envs
@@ -752,6 +754,7 @@ class EnvSuperMarioBrosNesTurboEmuVecEnv(VectorEnv):
         self.frame_stack = self._core.frame_stack
         self.maxpool_last_two = self._core.frame_maxpool
         self.noop_reset_max = self._core.noop_reset_max
+        self.noop_reset_include_zero = bool(noop_reset_include_zero)
         self.sticky_action_prob = self._core.sticky_action_prob
         self.crop_top = crop_top
         self.crop_bottom = crop_bottom

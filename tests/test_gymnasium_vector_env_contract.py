@@ -174,14 +174,14 @@ def test_public_surface_is_manual_reset_only() -> None:
         "num_envs", "num_threads", "rom_path", "transport", "obs_copy",
         "obs_resize", "obs_crop", "obs_crop_mode", "obs_crop_fill",
         "obs_grayscale", "obs_resize_algorithm", "obs_layout", "frame_skip",
-        "frame_stack", "maxpool_last_two", "noop_reset_max", "use_fire_reset",
+        "frame_stack", "maxpool_last_two", "noop_reset_max", "noop_reset_include_zero", "use_fire_reset",
         "sticky_action_prob", "reward_clip", "info_filter",
         "info_frame_stack_keys", "state_catalog",
     )
     assert tuple(parameter.default for parameter in signature.parameters.values()) == (
         inspect.Parameter.empty, None, None, None, "default", False, 1, "stable",
         "image", None, 1, None, None, "default", "safe_view", (84, 84), None,
-        "remove", 0, True, "area", "chw", 4, 4, False, 0, False, 0.0,
+        "remove", 0, True, "area", "chw", 4, 4, False, 0, False, False, 0.0,
         False, "all", None, None,
     )
     assert all(

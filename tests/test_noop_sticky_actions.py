@@ -32,6 +32,7 @@ def make_env(
     frame_stack: int = 1,
     seed: int = 1,
     noop_reset_max: int = 0,
+    noop_reset_include_zero: bool = False,
     sticky_action_prob: float = 0.0,
 ) -> EnvSuperMarioBrosNesTurboEmuVecEnv:
     env = EnvSuperMarioBrosNesTurboEmuVecEnv(
@@ -48,6 +49,7 @@ def make_env(
         obs_resize_algorithm="area",
         obs_layout="chw",
         noop_reset_max=noop_reset_max,
+        noop_reset_include_zero=noop_reset_include_zero,
         sticky_action_prob=sticky_action_prob,
     )
     env.seed(seed)
@@ -112,6 +114,22 @@ def test_noop_reset_is_seed_deterministic_across_envs() -> None:
     second = make_env(rom_path, num_envs=8, seed=17, noop_reset_max=2)
 
     np.testing.assert_array_equal(reset_obs(first), reset_obs(second))
+
+
+def test_inclusive_reset_matches_zero_and_one_raw_frame() -> None:
+    rom = require_rom()
+    env = make_env(rom, noop_reset_max=1, noop_reset_include_zero=True)
+    ref = make_env(rom)
+    try:
+        initial = reset_obs(ref).copy()
+        advanced = step_arrays(ref, action_masks(["noop"] * 4))[0]
+        obs, info = env.reset(seed=[1, 2, 3, 4])
+        delays = info["noop_reset_count"]
+        assert set(delays) == {0, 1}
+        np.testing.assert_array_equal(obs, np.where(delays[:, None, None, None], advanced, initial))
+    finally:
+        env.close()
+        ref.close()
 
 
 def test_full_sticky_actions_reuse_initial_noop_action() -> None:

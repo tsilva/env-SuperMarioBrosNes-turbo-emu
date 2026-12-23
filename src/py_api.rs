@@ -64,7 +64,7 @@ impl MarioLiveSnapshot {
 #[pymethods]
 impl RetroVecEnv {
     #[new]
-    #[pyo3(signature = (rom_path, num_envs, frame_skip=4, grayscale=true, frame_stack=4, crop_top=0, crop_bottom=0, resize_width=84, resize_height=84, state_catalog_data=None, state_catalog_names=None, seed=0, frame_maxpool=false, noop_reset_max=0, sticky_action_prob=0.0, crop_left=0, crop_right=0, crop_mode="remove", crop_fill=0, resize_algorithm="area", num_threads=None, extra_info_ids=None))]
+    #[pyo3(signature = (rom_path, num_envs, frame_skip=4, grayscale=true, frame_stack=4, crop_top=0, crop_bottom=0, resize_width=84, resize_height=84, state_catalog_data=None, state_catalog_names=None, seed=0, frame_maxpool=false, noop_reset_max=0, sticky_action_prob=0.0, crop_left=0, crop_right=0, crop_mode="remove", crop_fill=0, resize_algorithm="area", num_threads=None, extra_info_ids=None, noop_reset_include_zero=false))]
     pub fn new(
         rom_path: String,
         num_envs: usize,
@@ -88,6 +88,7 @@ impl RetroVecEnv {
         resize_algorithm: &str,
         num_threads: Option<isize>,
         extra_info_ids: Option<Vec<u8>>,
+        noop_reset_include_zero: bool,
     ) -> PyResult<Self> {
         if num_envs == 0 {
             return Err(PyValueError::new_err("num_envs must be > 0"));
@@ -197,6 +198,7 @@ impl RetroVecEnv {
             resize_height,
             resize_algorithm,
             noop_reset_max: noop_reset_max as usize,
+            noop_reset_include_zero,
             sticky_action_prob,
         };
         Ok(Self {

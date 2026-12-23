@@ -133,6 +133,8 @@ wrappers:
 
 - `noop_reset_max=N` advances each reset lane by a seeded random count from one
   through `N` raw NOOP frames. Its default is zero, which disables reset NOOPs.
+  With `noop_reset_include_zero=True`, draw uniformly from zero through `N`
+  instead. The default `False` preserves the original seeded sequence.
 - `sticky_action_prob=p` repeats the lane's previous raw controller action with
   probability `p`. Its default is `0.0`.
 - `reward_clip=True` clips returned rewards to `[-1, 1]`; a `(low, high)` pair
@@ -385,6 +387,260 @@ checkout-compatible entry point is `uv run python play.py`.
 
 GradLab models use GradLab's interactive player. Each documented GradLab train
 command prints the matching version-pinned playback command for its model.
+
+## Standalone Level1-1 PPO
+
+Use a release build from this checkout for the inclusive reset option, and
+import your ROM first. These commands build the extension and add PyTorch
+only for the training and evaluation runs.
+
+```bash
+uv run --extra dev maturin develop --release
+uv run --no-sync --with torch==2.13.0 python train.py
+uv run --no-sync --with torch==2.13.0 python train.py --eval --seed 42
+uv run --no-sync --with torch==2.13.0 python train.py --eval --sample --repeats 10 --seed 42
+```
+
+With PyTorch already installed, use `python train.py` directly. Pass
+`--rom PATH` for an explicit ROM. Use `--policy PATH` to change the output
+or evaluation file. Training starts from scratch and overwrites
+`runs/level1-1.pt` by default. This is a PyTorch state dictionary for this
+script. Checkpoints from the previous three-convolution Nature CNN
+require that version of the script. The installed package has no training command.
+
+The feed-forward CNN uses two 32-channel convolutions and a 256-unit
+hidden layer shared by the value estimate and seven action logits. It
+keeps no memory between decisions beyond the frame stack.
+Every four frames PPO samples from the entire `basic` table. The
+only input is a stack of four HUD-masked 84×84 grayscale observations.
+There is no max-pooling, sticky action, replay, SIL, demonstration or
+snapshot. Each training reset samples zero through 30 raw NOOPs uniformly.
+
+The Level1-1 task rewards new maximum scroll minus 0.001 per step and 25 per
+life lost. A life loss fails, a level change without life loss clears, and
+300 stalled steps or 4,500 total steps time out. Only reward and episode
+accounting use game signals.
+
+The default schedule uses **274,432 training decisions**. Each PPO update
+uses 128 decisions per lane and five epochs. The trainer batches emulator
+steps, resets only finished lanes within a rollout and uses CUDA graphs
+when available. Each phase keeps the weights and restarts Adam and the
+environments. Fixed phase lengths reserve the final 53,248 decisions for
+reducing policy entropy. The initial action-head gain is 0.01.
+
+| Phase | Lanes | Decisions | Learning rate | PPO clip | Entropy coefficient |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Exploration | 16 | 122,880 | 0.0004 | 0.20 | 0.003 |
+| Refinement | 32 | 98,304 | 0.00015 | 0.14 | -0.1 |
+| Final training | 32 | 53,248 | 0.00008 | 0.12 | -3.0 |
+
+Exploration divides rewards by 25 and uses a discount of 0.94. Later
+phases divide by 60 and use 0.975. Negative entropy coefficients encourage
+more decisive policies. All seven actions remain available at each decision.
+
+`--steps` caps training at the last complete rollout that fits. The script
+saves weights after each phase, including a shortened phase, then checks
+the frozen network greedily on all 31 delays. The rolling training score
+spans changing policies. Evaluation decisions are counted separately.
+Frame counts include reset NOOPs. The default seed is 17. The script
+requests deterministic cuDNN convolutions for repeatability on the same
+hardware and software. Other seeds, devices or library versions can
+produce different policies and clear rates.
+
+Optional `--polish N` adds a fourth phase with 32 lanes, learning rate
+0.00002, clip 0.1 and entropy coefficient -0.75. Each update adds 4,096
+decisions. Up to 30 extra updates fit below 400,000 training decisions.
+If you also specify `--steps`, it must accommodate the full schedule
+including those updates.
+
+Use `--eval` to measure a frozen policy
+across all 31 distinct delays. Evaluation chooses the highest logit unless
+`--sample` is set. `--repeats` controls episodes per delay. Repeating greedy
+play on a deterministic start adds no new starting conditions.
+
+To test recovery from control errors, run
+`python train.py --eval --sample --action-error 0.01 --repeats 20`.
+This evaluates 620 episodes. After the policy chooses an action, each
+decision independently has a 1% chance of executing a uniformly chosen
+alternative from the other six basic actions for the usual four frames.
+The evaluation reports the number of substitutions. The default is zero.
+
+### Adaptive clean PPO
+
+`--adaptive` starts from scratch, defaults to seed 41 and saves the final
+checkpoint to `runs/level1-1-adaptive-v6-<seed>.pt`. To play an older
+checkpoint, pass its path explicitly with `--policy`. Training samples at
+temperature 1. The checkpoint stores a fixed inference temperature of
+0.01. No temperature search runs during training or evaluation.
+
+The following Bash example trains 128 independent policies and evaluates
+each greedily and with 40 sampled episodes per reset delay.
+
+```bash
+for seed in {41..168}; do
+    python train.py --adaptive --seed "$seed"
+    policy="runs/level1-1-adaptive-v6-$seed.pt"
+    python train.py --eval --policy "$policy" --seed 62410837
+    python train.py --eval --policy "$policy" --sample --seed 62410837 --repeats 40
+done
+```
+
+The adaptive CNN scales each pixel as `(x - 128) / 32`. The inputs, task,
+action space, reward scaling and discounts otherwise follow clean PPO.
+
+1. Explore with 16 lanes until eight clears in the most recent 100
+   training episodes or 212,992 decisions, whichever comes first.
+2. Refine with 32 lanes, learning rate 0.0002, clip 0.15 and entropy
+   coefficient −0.085. With 48–59 recent clears, check the policy every
+   second update. From 60 clears, check every update. Before the first
+   check, recover if the recent clear count has never reached eight
+   after 32 refinement updates, or if it stays at zero for 32 updates.
+   From update 48, also recover if that count falls below 16 before
+   the first check. After checks begin, recover after eight consecutive
+   updates with fewer than 24 recent clears. When refinement stalls
+   after reaching eight recent clears, restore the weights from the
+   first update with its highest recent clear count before recovery.
+3. After 12 unsuccessful greedy checks, retry once with 16 lanes,
+   learning rate 0.00005, clip 0.15 and entropy coefficient −0.12.
+   Switch to recovery after 98,304 retry decisions, or from 49,152
+   decisions onward if the recent clear count drops below 16. After a
+   failed retry, restore the best refinement weights as in step 2.
+4. Recover with 16 lanes. Encourage exploration with learning rate
+   0.0004, clip 0.2 and entropy coefficient +0.01 until 16 recent clears
+   or 65,536 decisions. Then return to the refinement settings from
+   step 2 with 16 lanes. Repeat recovery if this refinement stays below
+   16 recent clears for 64 consecutive updates. Shorten this patience to
+   24 updates once the current refinement reaches 32 recent clears.
+5. If greedy play succeeds but an alternative action check fails, switch
+   directly to smaller PPO updates. Use 16 lanes, learning rate 0.00002,
+   clip 0.15 and entropy coefficient −0.15. Check every 8,192 decisions
+   from 16 recent clears. If stabilization exhausts the budget, keep
+   the last weights that cleared all greedy checks.
+
+Each phase starts with fresh Adam state, online rollouts and a new
+window of up to 100 training episodes. Only CNN weights carry over.
+Both retry and
+recovery require at least 16,384 remaining decisions to start. During
+retry, check greedy play every second update from 32 recent clears.
+After recovery, resume checks every second update from 48 recent
+clears. A successful check ends training immediately.
+
+Each check first plays greedily across all 31 reset delays, stopping
+at the first failure. The next check tries the last failed delay in
+the first group. If all delays clear, it tests each decision where
+the top two unscaled action logits differed by at most 0.08. At T=0.01
+this means the second action has at least `exp(-8)` times the probability
+of the top action. Each test resets to the same start, plays greedily
+up to that decision, takes the network's second choice once, then
+returns to greedy play. On that new path, record later decisions where
+the sum of the two logit gaps is at most 0.08. If all single alternatives
+clear, test each recorded pair from a fresh reset, choosing the runner-up
+at both decisions. The tests use no emulator snapshots. Their transitions
+never enter PPO. These checks cannot guarantee sampled performance. The deployed
+policy uses the original seven logits and the saved temperature.
+
+The adaptive budget is the smaller of `--steps` and 699,999. The printed
+`total` includes PPO decisions and all internal checks, including padding.
+The final frozen evaluations use additional decisions counted separately.
+If the budget runs out before a successful check, the script saves the
+last greedy success during stabilization or the latest weights otherwise.
+It reports `passed=False`. This flag describes the checks
+during training. The frozen policy may still clear every delay. Evaluate
+both greedy and sampled play separately. The adaptive schedule cannot be
+combined with `--noisy` or `--polish`.
+
+#### Check a frozen policy before using it
+
+```bash
+python train.py --eval --verify --policy "$policy" --seed 62410837
+```
+
+This optional evaluation exits successfully only if greedy play clears
+all 31 delays and the lower bound on clearing **an entire panel** of
+40 independent sampled episodes per delay is at least 98%. It accepts
+adaptive checkpoints at the saved temperature of 0.01. It never trains,
+edits the file or retries a seed. Verification uses additional evaluation
+decisions outside the training budget.
+
+The first batch plays greedily. Later batches start fresh episodes
+and follow high-probability action prefixes suggested by the network.
+Each new branch first differs from its parent at one decision. For
+each distinct completed trajectory, multiply the probabilities of its
+actions, including any forced prefix. Sum the winning paths for a lower
+bound at each delay. Subtract the losing paths from one for an upper
+bound. Multiply the 31 bounds and raise the product to the 40th power
+to get `panel_lower` and `panel_upper`. The search runs for at most 16
+batches of 31. Unexplored paths and branches below a probability of
+`1e-9` contribute nothing to the lower bound. If the interval still
+straddles 98%, the command returns a nonzero exit status.
+
+These numerical bounds assume the same deterministic emulator dynamics
+for each no-op delay, fixed policy probabilities, and independent
+categorical draws. They describe the evaluated inference configuration.
+Different numerical backends or batch sizes can change close decisions.
+They exclude action faults and say nothing about how often a new training
+seed will converge. Report the fraction of all training seeds that qualify
+separately. Use the ordinary greedy and sampled evaluations for measured
+clear rates.
+
+#### Shared sampling temperature
+
+The adaptive file stores one unscaled PyTorch state dictionary under
+`model`, an `adaptive` flag for pixel normalization and a `temperature`
+of 0.01. For separate calibration experiments, the optional `--tune`
+command reads the listed adaptive checkpoints and tries 1, 0.3, 0.1,
+0.03, 0.01, 0.003, 0.001, 0.0003,
+0.0001, 0.00003 and 0.00001 in descending order. Each candidate gets
+the same reset seeds and sampling stream per checkpoint. A single failure
+rejects it immediately. The first candidate to clear every episode on
+every checkpoint is saved in each file in place. If no candidate passes,
+the files stay unchanged. No optimizer runs during tuning.
+
+Tuning defaults to 40 episodes per delay, with one vector lane per episode.
+Use a different seed for final evaluation. Adaptive sampling with up to 40
+repeats and no action errors uses the same balanced vector evaluator. Each
+lane contributes only its first episode. The `zero` count covers starts
+with no reset NOOPs.
+
+Sampling divides only the seven actor logits by the saved temperature.
+Use `--eval --sample --temperature 1` for the native policy, or pass
+`temperature=1` to `policy` to obtain the original distribution for
+distillation. Overrides never modify the checkpoint. Greedy evaluation
+uses the original ranking. A very small temperature can make sampled
+play effectively deterministic. The loader also accepts the prior adaptive
+`log_gain` format and plain fixed-schedule state dictionaries.
+
+### Experimental training with action errors
+
+Use `python train.py --noisy` to train from scratch and save to
+`runs/level1-1-noisy.pt`. The default clean checkpoint stays intact.
+This option trains for **397,312 decisions**. It keeps the same CNN,
+observations, action table, episode rules and evaluation criteria.
+The emulator executes a random alternative on the specified fraction
+of decisions. PPO computes the likelihood of the original sampled command.
+
+| Phase | Lanes | Decisions | Error probability | Learning rate | PPO clip | Entropy coefficient | Epochs |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 16 | 122,880 | 0 | 0.0004 | 0.20 | 0.003 | 5 |
+| 2 | 32 | 32,768 | 0 | 0.00015 | 0.14 | -0.1 | 5 |
+| 3 | 16 | 147,456 | 1.5% | 0.00016 | 0.15 | -0.04 | 5 |
+| 4 | 16 | 57,344 | 1.6% | 0.0001 | 0.12 | -0.15 | 6 |
+| 5 | 32 | 36,864 | 1% | 0.00008 | 0.12 | -2.0 on progress, 0.025 otherwise | 10 |
+
+Phase 4 subtracts an extra 100 from the training reward on an unsuccessful
+episode end, divides rewards by 80 and uses a discount of 0.985. Other
+phases use the default exploration or later reward scaling and discount.
+The last phase encourages exploration on transitions with no new progress.
+The noisy schedule does not support `--polish`.
+
+During evaluation, `--noisy` selects the checkpoint. Only `--action-error`
+introduces errors. Use the same seed and repeat count for comparisons.
+
+```sh
+python train.py --noisy --eval
+python train.py --noisy --eval --sample --repeats 20
+python train.py --noisy --eval --sample --repeats 20 --action-error 0.01
+```
 
 ## GradLab training
 

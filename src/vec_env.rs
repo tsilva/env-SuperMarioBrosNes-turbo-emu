@@ -39,6 +39,7 @@ pub struct VecEnvConfig {
     pub frame_stack: usize,
     pub frame_maxpool: bool,
     pub noop_reset_max: usize,
+    pub noop_reset_include_zero: bool,
     pub sticky_action_prob: f64,
     pub crop_top: usize,
     pub crop_bottom: usize,
@@ -282,18 +283,11 @@ impl MarioVecEnv {
     }
 
     fn apply_noop_reset(&mut self, env_idx: usize) -> usize {
-        if self.config.noop_reset_max == 0 {
-            return 0;
-        }
-        let noop_count =
-            sample_noop_reset_count(self.config.noop_reset_max, &mut self.rngs[env_idx]);
-        for _ in 0..noop_count {
-            self.envs[env_idx].step_frame(0);
-            if self.envs[env_idx].is_done() {
-                break;
-            }
-        }
-        noop_count
+        apply_noop_reset_to(
+            &self.config,
+            &mut self.envs[env_idx],
+            &mut self.rngs[env_idx],
+        )
     }
 
     fn effective_actions(&mut self, actions: &[u8]) -> Vec<u8> {
@@ -505,7 +499,7 @@ impl MarioVecEnv {
                 env.load_fceu_state(&self.state_catalog[state_index].data)?;
                 state_index as i32
             };
-            let noop_reset_count = apply_noop_reset_to(config.noop_reset_max, &mut env, &mut rng);
+            let noop_reset_count = apply_noop_reset_to(&config, &mut env, &mut rng);
             replacements.push(Some((
                 LiveSnapshot {
                     env,
@@ -1026,14 +1020,12 @@ struct XorShift64 {
 }
 
 fn apply_noop_reset_to(
-    noop_reset_max: usize,
+    config: &VecEnvConfig,
     env: &mut NesEmulator,
     rng: &mut XorShift64,
 ) -> usize {
-    if noop_reset_max == 0 {
-        return 0;
-    }
-    let noop_count = sample_noop_reset_count(noop_reset_max, rng);
+    let noop_count =
+        sample_noop_reset_count(config.noop_reset_max, config.noop_reset_include_zero, rng);
     for _ in 0..noop_count {
         env.step_frame(0);
         if env.is_done() {
@@ -1043,9 +1035,15 @@ fn apply_noop_reset_to(
     noop_count
 }
 
-fn sample_noop_reset_count(noop_reset_max: usize, rng: &mut XorShift64) -> usize {
+fn sample_noop_reset_count(
+    noop_reset_max: usize,
+    include_zero: bool,
+    rng: &mut XorShift64,
+) -> usize {
     if noop_reset_max == 0 {
         0
+    } else if include_zero {
+        rng.next_bounded_usize(noop_reset_max + 1)
     } else {
         1 + rng.next_bounded_usize(noop_reset_max)
     }
@@ -2407,6 +2405,7 @@ mod tests {
             frame_stack: 1,
             frame_maxpool: true,
             noop_reset_max: 0,
+            noop_reset_include_zero: false,
             sticky_action_prob: 0.0,
             crop_top: 0,
             crop_bottom: VISIBLE_FRAME_HEIGHT - 8,
@@ -2473,6 +2472,7 @@ mod tests {
             frame_stack: 1,
             frame_maxpool: false,
             noop_reset_max: 0,
+            noop_reset_include_zero: false,
             sticky_action_prob: 1.0,
             crop_top: 0,
             crop_bottom: 0,
@@ -2502,9 +2502,9 @@ mod tests {
     #[test]
     fn positive_noop_reset_sampling_uses_the_inclusive_one_to_n_range() {
         let mut rng = XorShift64::from_explicit_seed(123);
-        assert_eq!(sample_noop_reset_count(0, &mut rng), 0);
+        assert_eq!(sample_noop_reset_count(0, false, &mut rng), 0);
         let samples = (0..4096)
-            .map(|_| sample_noop_reset_count(4, &mut rng))
+            .map(|_| sample_noop_reset_count(4, false, &mut rng))
             .collect::<Vec<_>>();
         assert!(samples.iter().all(|&value| (1..=4).contains(&value)));
         for expected in 1..=4 {
@@ -2547,6 +2547,7 @@ mod tests {
             frame_stack: 4,
             frame_maxpool: false,
             noop_reset_max: 0,
+            noop_reset_include_zero: false,
             sticky_action_prob: 0.0,
             crop_top: 32,
             crop_bottom: 0,
@@ -2592,6 +2593,7 @@ mod tests {
             frame_stack: 4,
             frame_maxpool: false,
             noop_reset_max: 0,
+            noop_reset_include_zero: false,
             sticky_action_prob: 0.0,
             crop_top: 32,
             crop_bottom: 0,
@@ -2638,6 +2640,7 @@ mod tests {
             frame_stack: 4,
             frame_maxpool: false,
             noop_reset_max: 0,
+            noop_reset_include_zero: false,
             sticky_action_prob: 0.0,
             crop_top: 32,
             crop_bottom: 0,
@@ -2690,6 +2693,7 @@ mod tests {
             frame_stack: 1,
             frame_maxpool: false,
             noop_reset_max: 0,
+            noop_reset_include_zero: false,
             sticky_action_prob: 0.0,
             crop_top: 32,
             crop_bottom: 0,
@@ -2738,6 +2742,7 @@ mod tests {
             frame_stack: 1,
             frame_maxpool: false,
             noop_reset_max: 0,
+            noop_reset_include_zero: false,
             sticky_action_prob: 0.0,
             crop_top: 3,
             crop_bottom: 5,
@@ -2787,6 +2792,7 @@ mod tests {
             frame_stack: 1,
             frame_maxpool: false,
             noop_reset_max: 0,
+            noop_reset_include_zero: false,
             sticky_action_prob: 0.0,
             crop_top: 32,
             crop_bottom: 4,
